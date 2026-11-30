@@ -192,6 +192,7 @@ export function Dashboard({
   currentUser = null,
   bankConnections = [], coachPanel = null,
   onReviewTransactions, onOpenBankSettings,
+  setupSteps = [], onOpenSetup,
 }) {
   const { t } = useTranslation();
   const formatEUR = useFormatEUR();
@@ -853,6 +854,8 @@ export function Dashboard({
         onReview={onReviewTransactions}
         onBanks={onOpenBankSettings}
         onBudget={() => setView?.('monthly')}
+        setupSteps={setupSteps}
+        onSetup={onOpenSetup}
       />
 
       {cashflowProjection && (() => {

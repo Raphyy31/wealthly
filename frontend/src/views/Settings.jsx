@@ -5,7 +5,9 @@
 // Modals live in ./settings/modals/XxxModal.jsx.
 // This file owns only: SETTINGS_SECTIONS, hash-sync, SettingsView shell.
 // ============================================================================
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { isJointAccount } from '../utils.js';
+import { buildSetupSteps, setupProgress } from '../setupChecklist.js';
 import { User, Users, Wallet, Shield, Sparkles, Globe, Database, Wand2, ArrowLeftRight, Tag, Store, Settings2, CheckCircle2, Circle, ChevronRight, Landmark, BrainCircuit, KeyRound, AlertTriangle } from 'lucide-react';
 import { gsap } from '../utils/gsapSetup.js';
 import { usePageEnter } from '../hooks/usePageEnter.js';
@@ -60,6 +62,9 @@ export function SettingsView({ members, accounts, accountBalances, saveMember, d
     if (initialFocus === 'banks') {
       setActiveSection('comptes');
       setAccountsInitialTab('connexions');
+    } else if (SETTINGS_SECTIONS.some(s => s.id === initialFocus) || initialFocus === 'overview') {
+      // Ouverture ciblée depuis l'Accueil (étape de configuration).
+      setActiveSection(initialFocus);
     }
     onConsumeInitialFocus?.();
   }, [initialFocus, onConsumeInitialFocus]);
@@ -206,19 +211,16 @@ export function SettingsView({ members, accounts, accountBalances, saveMember, d
 }
 
 function SettingsOverview({ currentUser, members = [], accounts = [], bankConnections = [], categories = [], transactions = [], goTo }) {
-  const jointCount = accounts.filter(a => a.isJoint).length;
+  const jointCount = accounts.filter(isJointAccount).length;
   const connectedCount = bankConnections.filter(c => c.status === 'authorized').length;
   const bankIssues = bankConnections.filter(c => ['error', 'expired', 'suspended', 'pending'].includes(c.status)).length;
   const uncategorized = transactions.filter(tx => !tx.categoryId).length;
-  const checks = [
-    { label: 'Profil identifié', done: !!currentUser?.email, section: 'profil' },
-    { label: 'Foyer renseigné', done: members.length > 0, section: 'foyer' },
-    { label: 'Au moins un compte', done: accounts.length > 0, section: 'comptes' },
-    { label: 'Compte commun identifié', done: jointCount > 0 || members.length < 2, section: 'comptes' },
-    { label: 'Double authentification', done: !!currentUser?.totp_enabled, section: 'securite' },
-  ];
-  const doneCount = checks.filter(c => c.done).length;
-  const score = Math.round((doneCount / checks.length) * 100);
+  // Même liste que le bloc « À faire maintenant » de l'Accueil (setupChecklist.js).
+  const checks = useMemo(
+    () => buildSetupSteps({ currentUser, members, accounts, bankConnections, transactions }),
+    [currentUser, members, accounts, bankConnections, transactions],
+  );
+  const { done: doneCount, percent: score } = setupProgress(checks);
   const cards = [
     { section: 'foyer', Icon: Users, label: 'Foyer', value: `${members.length} membre${members.length > 1 ? 's' : ''}`, detail: jointCount ? `${jointCount} compte commun` : 'Compte commun à vérifier' },
     { section: 'comptes', Icon: Landmark, label: 'Comptes & banques', value: `${accounts.length} compte${accounts.length > 1 ? 's' : ''}`, detail: bankIssues ? `${bankIssues} connexion à vérifier` : `${connectedCount} connexion${connectedCount > 1 ? 's' : ''} active${connectedCount > 1 ? 's' : ''}` },
@@ -239,7 +241,7 @@ function SettingsOverview({ currentUser, members = [], accounts = [], bankConnec
           <div className="settings-health-title"><span>Configuration de Yotori Finance</span><small>{doneCount}/{checks.length} étapes terminées</small></div>
           <div className="settings-checklist">
             {checks.map(item => (
-              <button key={item.label} type="button" className={item.done ? 'is-done' : ''} onClick={() => goTo(item.section)}>
+              <button key={item.id} type="button" className={item.done ? 'is-done' : ''} onClick={() => goTo(item.section)} title={item.detail}>
                 {item.done ? <CheckCircle2 size={15}/> : <Circle size={15}/>}<span>{item.label}</span>{!item.done && <ChevronRight size={13}/>}
               </button>
             ))}

@@ -18,6 +18,58 @@ import { AddTransactionModal } from '../components/AddTransactionModal.jsx';
 import { gsap as gsapTx } from '../utils/gsapSetup.js';
 import { useIsNarrow } from '../hooks/useIsNarrow.js';
 import { needsTransactionReview } from '../components/ActionCenter.jsx';
+import { summarizeAllocations } from '../lookThrough.js';
+
+const accountShortName = (acc) => {
+  if (!acc) return 'un autre compte';
+  const name = (acc.name || '').trim();
+  // « Compte courant » seul ne dit rien : on préfère la banque.
+  if (!name || /^compte( courant)?$/i.test(name)) return acc.bank || name || 'un autre compte';
+  return name;
+};
+
+// Transparisation d'un virement : où est allé l'argent, une fois arrivé sur
+// le compte destinataire. Repliée = une ligne ; dépliée = le détail ventilé.
+function LookThroughLine({ entry, accounts, categories, fmt }) {
+  const [open, setOpen] = useState(false);
+  const dest = accounts.find(a => a.id === entry.toAccountId);
+  const { shown, more } = summarizeAllocations(entry);
+  const parts = [];
+  if (entry.spent > 0) parts.push(`${fmt(entry.spent)} dépensés`);
+  if (entry.onward > 0) parts.push(`${fmt(entry.onward)} renvoyés ailleurs`);
+  if (entry.remaining > 0.5) parts.push(`${fmt(entry.remaining)} encore sur le compte`);
+  return (
+    <span className="tx-lookthrough">
+      <button
+        type="button"
+        className="tx-lt-summary"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        title="Voir ce que ce virement a financé"
+      >
+        <span className="tx-lt-dest">→ {accountShortName(dest)}</span>
+        {shown.length > 0
+          ? <span className="tx-lt-names">{shown.join(', ')}{more > 0 ? ` +${more}` : ''}</span>
+          : <span className="tx-lt-names muted">pas encore dépensé</span>}
+      </button>
+      {open && (
+        <span className="tx-lt-detail">
+          {entry.allocations.map((a) => {
+            const cat = categories.find(c => c.id === a.categoryId);
+            return (
+              <span key={`${a.txId}-${a.amount}`} className="tx-lt-row">
+                <span className="tx-lt-row-label">{cat?.icon ? `${cat.icon} ` : ''}{a.label || 'Opération'}</span>
+                <span className="tx-lt-row-cat">{cat?.name || 'Non catégorisé'}</span>
+                <span className="tx-lt-row-amt num">{fmt(a.amount)}</span>
+              </span>
+            );
+          })}
+          <span className="tx-lt-foot">{parts.join(' · ')}</span>
+        </span>
+      )}
+    </span>
+  );
+}
 
 const EMPTY_FILTERS = {
   cats: [],          // string[] — empty means "all"
@@ -300,7 +352,7 @@ function TxFilterPanel({ children, onClose }) {
   );
 }
 
-export function Transactions({ transactions, accounts, categories, members = [], customRules = [], recurringIds, toggleRecurring, transferIds = new Set(), setTransferOverride, updateCategory, updateTags, deleteTransaction, createTransaction, fmt, initialAccountFilter, onConsumeInitialFilter, onCategorizeAI, aiCatRunning = false, aiCatSummary = null, onOpenAiPrompt, onAfterSync, initialReviewMode, onConsumeInitialReviewMode, onMarkReviewed }) {
+export function Transactions({ transactions, accounts, categories, members = [], customRules = [], recurringIds, toggleRecurring, transferIds = new Set(), setTransferOverride, lookThrough = null, updateCategory, updateTags, deleteTransaction, createTransaction, fmt, initialAccountFilter, onConsumeInitialFilter, onCategorizeAI, aiCatRunning = false, aiCatSummary = null, onOpenAiPrompt, onAfterSync, initialReviewMode, onConsumeInitialReviewMode, onMarkReviewed }) {
   const { t } = useTranslation();
   const latestTransactionMonth = transactions.reduce((latest, tx) => {
     const month = tx.date?.slice(0, 7) || '';
@@ -986,17 +1038,23 @@ export function Transactions({ transactions, accounts, categories, members = [],
           DÉPENSE ÉCHELONNÉE pairs, top-ups Revolut, etc.) pour donner
           la VRAIE dépense / vrai revenu de la période. */}
       {(() => {
-        let inc = 0, exp = 0, txfCount = 0, txfTotal = 0;
+        // Même lecture que Budget (financeEngine) : un versement vers une
+        // catégorie d'épargne (assurance-vie, PEA…) n'est pas une dépense.
+        // Avant, il gonflait « Dépenses » (3 046 € ici contre 2 646 € dans
+        // Budget pour le même mois).
+        let inc = 0, exp = 0, sav = 0, txfCount = 0, txfTotal = 0;
         for (const tx of filtered) {
           if (transferIds.has(tx.id)) {
             txfCount++;
             txfTotal += Math.abs(tx.amount || 0);
             continue;
           }
-          if (tx.amount > 0) inc += tx.amount;
+          if (tx.amount > 0) { inc += tx.amount; continue; }
+          const cat = categories.find(c => c.id === tx.categoryId);
+          if (cat?.kind === 'savings') sav += Math.abs(tx.amount);
           else exp += Math.abs(tx.amount);
         }
-        const net = inc - exp;
+        const net = inc - exp - sav;
         const monthLabel = filters.month
           ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(filters.month + '-02'))
           : 'toute la période';
@@ -1008,13 +1066,19 @@ export function Transactions({ transactions, accounts, categories, members = [],
             </div>
             <div className="tx-period-summary-row">
               <div className="tx-period-stat">
-                <span className="tx-period-stat-label">Revenus</span>
+                <span className="tx-period-stat-label" title="Salaires, remboursements et versements reçus (hors virements entre vos comptes)">Entrées</span>
                 <span className="tx-period-stat-value num positive">+{fmt(inc)}</span>
               </div>
               <div className="tx-period-stat">
                 <span className="tx-period-stat-label">Dépenses</span>
                 <span className="tx-period-stat-value num negative">-{fmt(exp)}</span>
               </div>
+              {sav > 0 && (
+                <div className="tx-period-stat">
+                  <span className="tx-period-stat-label">Épargne</span>
+                  <span className="tx-period-stat-value num">-{fmt(sav)}</span>
+                </div>
+              )}
               <div className="tx-period-stat">
                 <span className="tx-period-stat-label">Solde net</span>
                 <span className={`tx-period-stat-value num ${net >= 0 ? 'positive' : 'negative'}`}>
@@ -1198,7 +1262,25 @@ export function Transactions({ transactions, accounts, categories, members = [],
                                 'llm': 'Catégorisé par l\'IA',
                               })[tx.catSource]}/>
                             )}
-                            {acc && <span className="tx-card-account">{acc.name || acc.bank}</span>}
+                            {acc && (
+                              <span className="tx-card-account">
+                                {acc.name || acc.bank}
+                                {(() => {
+                                  const funding = lookThrough?.bySpend?.get(tx.id);
+                                  if (!funding?.length) return null;
+                                  const from = accounts.find(a => a.id === funding[0].fromAccountId);
+                                  return <span className="tx-lt-funded"> · financé par {accountShortName(from)}</span>;
+                                })()}
+                              </span>
+                            )}
+                            {lookThrough?.byTransfer?.get(tx.id) && (
+                              <LookThroughLine
+                                entry={lookThrough.byTransfer.get(tx.id)}
+                                accounts={accounts}
+                                categories={categories}
+                                fmt={fmt}
+                              />
+                            )}
                             {/* Mobile-only: category shown as second line below label */}
                             {!isTransfer && (
                               <button
@@ -1217,13 +1299,20 @@ export function Transactions({ transactions, accounts, categories, members = [],
                           <div className="tx-card-col tx-card-col-cat">
                             {isTransfer ? (() => {
                               const txfType = getTransferType(tx, accounts);
-                              const destId = getTransferDestAccountId(tx);
+                              const ltEntry = lookThrough?.byTransfer?.get(tx.id);
+                              const destId = getTransferDestAccountId(tx) || ltEntry?.toAccountId;
                               const destAcc = destId ? accounts.find(a => a.id === destId) : null;
+                              const inEntry = lookThrough?.byIn?.get(tx.id);
+                              const fromAcc = inEntry ? accounts.find(a => a.id === inEntry.fromAccountId) : null;
                               const label = txfType === 'savings'
                                 ? '↔ → Épargne'
-                                : txfType === 'secondary'
-                                  ? '↔ → Dépense secondaire'
-                                  : '↔ Virement interne';
+                                : destAcc
+                                  ? `↔ Vers ${accountShortName(destAcc)}`
+                                  : fromAcc
+                                    ? `↔ Depuis ${accountShortName(fromAcc)}`
+                                    : txfType === 'secondary'
+                                      ? '↔ → Dépense secondaire'
+                                      : '↔ Virement interne';
                               const cls = txfType === 'savings' ? 'transfer savings' : txfType === 'secondary' ? 'transfer secondary' : 'transfer';
                               return (
                                 <span className={`tx-card-cat-pill-wrap ${cls}`}>

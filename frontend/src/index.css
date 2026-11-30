@@ -1431,10 +1431,18 @@ html, body {
    masque ses items. En rail réduit, toutes les icônes restent visibles,
    séparées par le header (gap) → navigation claire au petit format. */
 .ws-sidebar:hover .ws-nav-section.is-collapsed .ws-nav-section-items { display: none; }
-/* Le rail fermé reste volontairement minimal : les outils avancés et les
-   comptes apparaissent seulement quand l'utilisateur ouvre la navigation. */
-.ws-sidebar:not(:hover) .ws-nav-section--secondary,
+/* Rail fermé : les comptes n'apparaissent qu'à l'ouverture, mais TOUTES les
+   rubriques restent atteignables en icônes (2026-11-30 : 5 rubriques sur 9 —
+   Abonnements, Projection, Investissements, Simulateur, Fiscalité — étaient
+   invisibles sans survol, et la page active n'était plus repérable). Les
+   outils sont séparés des quatre intentions principales par un filet. */
 .ws-sidebar:not(:hover) .ws-nav-section--accounts { display: none; }
+.ws-sidebar:not(:hover) .ws-nav-section--secondary .ws-nav-group-toggle { display: none; }
+.ws-sidebar:not(:hover) .ws-nav-section--secondary {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
 /* Chevron caché en rail (pas de label lisible de toute façon) */
 .ws-nav-group-chev { display: none; }
 .ws-sidebar:hover .ws-nav-group-chev { display: block; }
@@ -4294,6 +4302,42 @@ html, body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Transparisation d'un virement interne (look-through) */
+.tx-lt-funded { color: var(--ink-3); font-weight: 400; }
+.tx-lookthrough { display: block; margin-top: 6px; min-width: 0; }
+.tx-lt-summary {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 3px 9px 3px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--accent) 28%, transparent);
+  background: var(--accent-soft); color: var(--ink-2);
+  font: 500 11.5px var(--font-sans); cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.tx-lt-summary:hover { border-color: var(--accent); }
+.tx-lt-summary:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.tx-lt-dest { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.tx-lt-names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tx-lt-names.muted { color: var(--ink-3); }
+.tx-lt-detail {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--bg-sunk); border: 1px solid var(--border);
+  max-width: 460px;
+}
+.tx-lt-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: baseline;
+  font: 400 12px var(--font-sans); color: var(--ink);
+}
+.tx-lt-row-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-lt-row-cat { color: var(--ink-3); font-size: 11px; }
+.tx-lt-row-amt { font-variant-numeric: tabular-nums; text-align: right; }
+.tx-lt-foot { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border); font: 500 11px var(--font-sans); color: var(--ink-3); }
+@media (max-width: 880px) {
+  /* Petit écran : le marchand prime sur la catégorie (déjà portée par l'icône). */
+  .tx-lt-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tx-lt-row-cat { display: none; }
+}
+
 .tx-cat-source-dot {
   display: inline-block;
   width: 6px; height: 6px;

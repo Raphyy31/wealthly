@@ -22,6 +22,7 @@ const A = {
   liva: 'demo-acc-livret-alice',
   caBob: 'demo-acc-ca-bob',
   jointLcl: 'demo-acc-joint-lcl',
+  revolutBob: 'demo-acc-revolut-bob',
 };
 
 const members = [
@@ -35,6 +36,9 @@ const accounts = [
   { id: A.liva,     name: 'Livret A',       bank: 'Boursorama',      type: 'savings',  role: 'epargne',   currency: 'EUR', initialBalance: 11200, memberIds: [M.alice], currentBalance: 12300 },
   { id: A.caBob,    name: 'Compte courant', bank: 'Crédit Agricole', type: 'checking', role: 'principal', currency: 'EUR', initialBalance: 1800,  memberIds: [M.bob],   currentBalance: 2860, source: 'gocardless', externalId: 'demo-gc-ca-bob', lastSyncedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), connectionId: 'demo-conn-ca' },
   { id: A.jointLcl, name: 'Compte joint',   bank: 'LCL',             type: 'checking', role: 'principal', currency: 'EUR', initialBalance: 4200,  memberIds: [M.alice, M.bob], currentBalance: 5180, source: 'gocardless', externalId: 'demo-gc-joint-lcl', lastSyncedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), connectionId: 'demo-conn-lcl' },
+  // Compte de dépenses alimenté depuis le Crédit Agricole : illustre la
+  // transparisation (recharge → achats réels sur Revolut).
+  { id: A.revolutBob, name: 'Revolut', bank: 'Revolut', type: 'checking', role: 'depenses', currency: 'EUR', initialBalance: 0, memberIds: [M.bob], currentBalance: 64.6, source: 'gocardless', externalId: 'demo-gc-revolut-bob', lastSyncedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(), connectionId: 'demo-conn-revolut' },
 ];
 
 // ── Helpers de dates calendaires ─────────────────────────────────────────
@@ -153,6 +157,20 @@ function buildTransactions() {
       const iso = dateForCalendarMonth(m, v.dayOfMonth);
       if (!iso) continue;
       pushTx(v.account, iso, v.label, -v.amount, v.category);
+    }
+
+    // Recharge Revolut depuis le Crédit Agricole, puis vraies dépenses sur
+    // Revolut : la recharge est un virement interne, transparisé jusqu'aux
+    // achats qu'elle finance.
+    {
+      const topUp = dateForCalendarMonth(m, 10);
+      if (topUp) {
+        pushTx(A.caBob, topUp, 'CB REVOLUT**4821 DUBLIN', -150, null);
+        pushTx(A.revolutBob, topUp, 'Top-up from Crédit Agricole', 150, null);
+      }
+      pushTx(A.revolutBob, dateForCalendarMonth(m, 11), 'La Redoute', -89.9, 'shopping');
+      pushTx(A.revolutBob, dateForCalendarMonth(m, 12), 'Uber', -14.5, 'transport');
+      pushTx(A.revolutBob, dateForCalendarMonth(m, 18), 'Deliveroo', -27, 'restaurants');
     }
 
     // Quelques variations one-shot pour étoffer certains mois

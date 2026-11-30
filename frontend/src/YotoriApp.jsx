@@ -22,6 +22,8 @@ import {
   shiftMonthForDate, isJointAccount,
 } from './utils.js';
 import { classifyCashflowTransaction, FLOW_KINDS } from './financeEngine.js';
+import { buildLookThrough, lookThroughCategorySplit } from './lookThrough.js';
+import { buildSetupSteps } from './setupChecklist.js';
 import { useRates } from './hooks/useRates.js';
 import { useBaseCurrency } from './hooks/useBaseCurrency.js';
 import { useQuotes } from './hooks/useQuotes.js';
@@ -1124,7 +1126,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   // auto-classification. Pairs come from auto-detection only — manual
   // overrides don't reconstruct a counterpart.
   const { transferIds, transferPairs } = useMemo(() => {
-    const auto = detectInternalTransfers(visibleTransactions);
+    const auto = detectInternalTransfers(visibleTransactions, { accounts });
     const ids = new Set();
     visibleTransactions.forEach(t => {
       if (t.isTransferOverride === true) ids.add(t.id);
@@ -1135,7 +1137,26 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     const overriddenOff = new Set(visibleTransactions.filter(t => t.isTransferOverride === false).map(t => t.id));
     const pairs = (auto.pairs || []).filter(p => !overriddenOff.has(p.outTxId) && !overriddenOff.has(p.inTxId));
     return { transferIds: ids, transferPairs: pairs };
-  }, [visibleTransactions]);
+  }, [visibleTransactions, accounts]);
+
+  // Transparisation (look-through) : chaque virement interne est suivi
+  // jusqu'aux dépenses qu'il finance sur le compte destinataire (CA → Revolut
+  // → La Redoute). Calculée sur TOUT le foyer, pas sur le périmètre affiché :
+  // dans la vue Famille, un virement du compte joint vers un Revolut perso
+  // reste ainsi explicable et ventilable par catégorie.
+  const lookThrough = useMemo(() => {
+    const auto = detectInternalTransfers(transactions, { accounts });
+    const off = new Set(transactions.filter(t => t.isTransferOverride === false).map(t => t.id));
+    const pairs = (auto.pairs || []).filter(p => !off.has(p.outTxId) && !off.has(p.inTxId));
+    return buildLookThrough({ transactions, accounts, pairs });
+  }, [transactions, accounts]);
+
+  // Étapes de configuration — source unique partagée par l'Accueil (« À faire
+  // maintenant ») et Réglages → Vue d'ensemble. Calculées sur tout le foyer.
+  const setupSteps = useMemo(
+    () => buildSetupSteps({ currentUser, members, accounts, bankConnections, transactions }),
+    [currentUser, members, accounts, bankConnections, transactions],
+  );
 
   // Contributions PERSO → COMPTE COMMUN (option "compte commun intelligent") :
   // les DÉBITS de TON perso qui alimentent un compte joint. Ils comptent comme
@@ -1150,7 +1171,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     const jointAccIds = new Set(accounts.filter(isJointAccount).map(a => a.id));
     if (jointAccIds.size === 0) return new Set();
     const txById = new Map(transactions.map(t => [t.id, t]));
-    const auto = detectInternalTransfers(transactions, { requireLabelHint: true });
+    const auto = detectInternalTransfers(transactions, { requireLabelHint: true, accounts });
     const contrib = new Set();
     for (const p of (auto.pairs || [])) {
       const inTx = txById.get(p.inTxId);
@@ -1321,11 +1342,31 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       });
       if (flow.kind !== FLOW_KINDS.EXPENSE) return;
       const m = flow.month;
-      const amount = flow.amount;
-      const catId = jointContribIds.has(t.id) ? 'joint-contribution' : (t.categoryId || 'uncategorized');
-      if (!result[catId]) result[catId] = { current: 0, history: {}, avg3m: 0 };
-      if (m === currentMonth) result[catId].current += amount;
-      else if (lastMonths.includes(m)) result[catId].history[m] = (result[catId].history[m] || 0) + amount;
+      const add = (catId, amount) => {
+        if (!result[catId]) result[catId] = { current: 0, history: {}, avg3m: 0 };
+        if (m === currentMonth) result[catId].current += amount;
+        else if (lastMonths.includes(m)) result[catId].history[m] = (result[catId].history[m] || 0) + amount;
+      };
+      if (jointContribIds.has(t.id)) { add('joint-contribution', flow.amount); return; }
+      // Virement compté comme dépense dans ce périmètre (le compte
+      // destinataire n'y figure pas) : on le ventile selon ce qu'il a
+      // réellement financé. Le reliquat non dépensé garde la catégorie
+      // d'origine. Pas de ventilation vers un compte joint (alimenté par
+      // plusieurs personnes : attribution trop arbitraire).
+      const lt = lookThrough.byTransfer.get(t.id);
+      const ltDest = lt ? accounts.find(a => a.id === lt.toAccountId) : null;
+      if (lt && lt.spent > 0 && lt.amount > 0 && !isJointAccount(ltDest)) {
+        const ratio = flow.amount / lt.amount;
+        let allocated = 0;
+        for (const part of lookThroughCategorySplit(lt)) {
+          const share = part.amount * ratio;
+          allocated += share;
+          add(part.categoryId, share);
+        }
+        if (flow.amount - allocated > 0.005) add(t.categoryId || 'uncategorized', flow.amount - allocated);
+        return;
+      }
+      add(t.categoryId || 'uncategorized', flow.amount);
     });
     Object.values(result).forEach(v => {
       v.current = Math.max(0, v.current);
@@ -1333,7 +1374,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       v.avg3m = histVals.length > 0 ? histVals.reduce((s, x) => s + Math.max(0, x), 0) / histVals.length : 0;
     });
     return result;
-  }, [visibleTransactions, categories, currentMonth, monthlyEvolution, accounts, memberShare, transferIds, jointContribIds, activeMemberId, incomeShiftSettings]);
+  }, [visibleTransactions, categories, currentMonth, monthlyEvolution, accounts, memberShare, transferIds, jointContribIds, activeMemberId, incomeShiftSettings, lookThrough]);
 
   // Number of budget categories the user has overspent this month — drives
   // the red dot on the "Budgets" nav button so the user notices without
@@ -3611,6 +3652,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             ) : null}
             onReviewTransactions={() => { setTxInitialReviewMode('review'); setView('transactions'); }}
             onOpenBankSettings={() => { setSettingsFocus('banks'); setView('settings'); }}
+            setupSteps={setupSteps}
+            onOpenSetup={(section) => { setSettingsFocus(section || 'overview'); setView('settings'); }}
           />
         </>)}
         {['monthly','cashflow'].includes(view) && (
@@ -3721,6 +3764,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             members={members} customRules={customRules}
             recurringIds={recurringIds} toggleRecurring={toggleRecurring}
             transferIds={transferIds} setTransferOverride={setTransferOverride}
+            lookThrough={lookThrough}
             updateCategory={updateTransactionCategory} updateTags={updateTransactionTags} deleteTransaction={deleteTransaction} createTransaction={createTransaction} fmt={fmt}
             initialAccountFilter={txInitialAccountFilter}
             onConsumeInitialFilter={() => setTxInitialAccountFilter(null)}
@@ -3741,7 +3785,10 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             deleteAccount={deleteAccount}
             updateAccount={updateAccount}
             mergeAccounts={mergeAccounts}
-            transactions={visibleTransactions}
+            /* Réglages = tout le foyer : tous les comptes y sont listés, il
+               leur faut donc toutes les opérations (sinon un compte hors du
+               périmètre affiché apparaissait « Pas de transactions »). */
+            transactions={transactions}
             transferIds={transferIds}
             updateTags={updateTransactionTags}
             setTransferOverride={setTransferOverride}

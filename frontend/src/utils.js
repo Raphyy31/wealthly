@@ -239,7 +239,7 @@ export const suggestAccountRole = (transactions, otherAccountIds = []) => {
   // your own accounts. We can't introspect amounts here cheaply, so we
   // approximate via labels — if 60%+ of inflows have a virement-like
   // label, treat as a depenses bucket.
-  const virementInflows = inflows.filter(t => /\b(virement|transfer|transfert|wise|revolut|to\s+\w+)\b/i.test(t.label || ''));
+  const virementInflows = inflows.filter(t => /\b(virement|transfer|transfert|wise|revolut|top[- ]?up|rechargement|recharge|to\s+\w+|from\s+\w+)\b/i.test(t.label || ''));
   if (inflows.length >= 3 && virementInflows.length / inflows.length >= 0.6 && outflows.length >= 5) {
     return { role: 'depenses', confidence: 'medium', reason: `${Math.round((virementInflows.length / inflows.length) * 100)}% des entrées ressemblent à des virements depuis un autre compte.` };
   }
@@ -279,7 +279,40 @@ export const suggestAccountRole = (transactions, otherAccountIds = []) => {
 // Returns a Set<txId> of transactions identified as one side of a transfer.
 // O(n²) worst case but in practice tiny — the windowDays filter prunes
 // aggressively for any reasonable dataset.
-const TRANSFER_LABEL_HINT = /\b(virement|transfer|transfert|vir\.?\s|to\s+\w+|from\s+\w+|wise|revolut)\b/i;
+const TRANSFER_LABEL_HINT = /\b(virement|transfer|transfert|vir\.?\s|to\s+\w+|from\s+\w+|wise|revolut|top[- ]?up|rechargement|recharge|approvisionnement)\b/i;
+
+const normalizeForMatch = (value) => String(value || '')
+  .normalize('NFD')
+  .replace(/[̀-ͯ]/g, '')
+  .toUpperCase()
+  .replace(/[^A-Z0-9]+/g, ' ')
+  .trim();
+
+// Mots trop génériques pour prouver qu'un libellé désigne un compte précis.
+const ACCOUNT_NAME_STOPWORDS = new Set([
+  'COMPTE', 'COURANT', 'JOINT', 'CARTE', 'BANQUE', 'BANK', 'DE', 'DU', 'LA', 'LE', 'LES', 'ET',
+  'EPARGNE', 'PERSO', 'PRINCIPAL', 'EUR', 'SA', 'CREDIT', 'CAISSE',
+]);
+
+// Indice « compte-aware » : le libellé d'une jambe cite la banque ou le nom
+// du compte de l'AUTRE jambe (« CB REVOLUT » sur le Crédit Agricole quand
+// l'autre compte est le Revolut du foyer ; « Top-up from Crédit Agricole »
+// côté Revolut). Bien plus sûr qu'une liste de mots-clés : ça couvre N26,
+// Lydia/Sumeria, Boursorama… sans faire disparaître de vraies dépenses.
+const accountTokens = (account) => {
+  if (!account) return [];
+  const words = `${normalizeForMatch(account.bank)} ${normalizeForMatch(account.name)}`
+    .split(' ')
+    .filter(w => w.length >= 3 && !ACCOUNT_NAME_STOPWORDS.has(w));
+  return [...new Set(words)];
+};
+
+const labelMentionsAccount = (label, account) => {
+  const tokens = accountTokens(account);
+  if (!tokens.length) return false;
+  const words = new Set(normalizeForMatch(label).split(' '));
+  return tokens.some(t => words.has(t));
+};
 const TRANSFER_AMOUNT_TOLERANCE_ABS = 1.0;     // 1€ floor
 const TRANSFER_AMOUNT_TOLERANCE_PCT = 0.01;    // 1% of the larger leg
 
@@ -387,7 +420,8 @@ export const detectInternalTransfers = (transactions, options = {}) => {
   // A label hint is now required by default. Amount/date-only matching caused
   // real card expenses to disappear when an unrelated credit had the same
   // amount on another account. Callers can still opt out explicitly.
-  const { windowDays = 5, requireLabelHint = true } = options;
+  const { windowDays = 5, requireLabelHint = true, accounts = null } = options;
+  const accountById = Array.isArray(accounts) ? new Map(accounts.map(acc => [acc.id, acc])) : null;
   const transferIds = new Set();
   const pairs = []; // [{ outTxId, inTxId, fromAccountId, toAccountId, amount, date }]
   if (!Array.isArray(transactions) || transactions.length < 2) {
@@ -418,7 +452,11 @@ export const detectInternalTransfers = (transactions, options = {}) => {
       if (!amountsMatch(a.amount, b.amount)) continue;
       if (requireLabelHint) {
         const blob = `${a.label || ''} ${b.label || ''}`;
-        if (!TRANSFER_LABEL_HINT.test(blob)) continue;
+        const accountHint = !!accountById && (
+          labelMentionsAccount(a.label, accountById.get(b.accountId))
+          || labelMentionsAccount(b.label, accountById.get(a.accountId))
+        );
+        if (!accountHint && !TRANSFER_LABEL_HINT.test(blob)) continue;
       }
       const delta = Math.abs(Math.abs(a.amount) - Math.abs(b.amount));
       if (delta < bestDelta) {

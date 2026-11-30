@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { CheckCircle2, ChevronRight, Landmark, Tags, WalletCards } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Landmark, ListChecks, Tags, WalletCards } from 'lucide-react';
+import { setupProgress } from '../setupChecklist.js';
 
 const isRateLimited = (message) => /(?:^|\s)429(?:\s|:)|temporairement.*d[ée]bord|limite de rafra[iî]chissement|quota.*banque/i.test(String(message || ''));
 
@@ -18,9 +19,11 @@ export function ActionCenter({
   bankConnections = [],
   budgets = {},
   categoryAnalysis = {},
+  setupSteps = [],
   onReview,
   onBanks,
   onBudget,
+  onSetup,
 }) {
   const actions = useMemo(() => {
     const reviewCount = transactions.filter(tx => needsTransactionReview(tx, transferIds)).length;
@@ -30,6 +33,19 @@ export function ActionCenter({
     const overBudget = Object.entries(budgets).filter(([id, amount]) => (categoryAnalysis[id]?.current || 0) > Number(amount || 0)).length;
 
     const result = [];
+    // Configuration inachevée : une seule ligne, qui ouvre directement la
+    // première étape manquante (même liste que Réglages → Vue d'ensemble).
+    // Les banques en erreur ont déjà leur propre ligne plus bas.
+    const setup = setupProgress(setupSteps);
+    const nextStep = setup.remaining.find(s => s.id !== 'banks' || !(brokenBanks > 0 || neverSynced > 0));
+    if (onSetup && nextStep) {
+      result.push({
+        id: 'setup', icon: ListChecks, tone: 'neutral',
+        title: `Configuration : ${nextStep.label.toLowerCase()} (${setup.done}/${setup.total})`,
+        detail: nextStep.detail,
+        cta: 'Terminer', onClick: () => onSetup(nextStep.section),
+      });
+    }
     if (reviewCount > 0) {
       result.push({
         id: 'review', icon: Tags, tone: 'warning',
@@ -63,7 +79,7 @@ export function ActionCenter({
       });
     }
     return result;
-  }, [transactions, transferIds, bankConnections, budgets, categoryAnalysis, onReview, onBanks, onBudget]);
+  }, [transactions, transferIds, bankConnections, budgets, categoryAnalysis, setupSteps, onReview, onBanks, onBudget, onSetup]);
 
   return (
     <section className={`action-center ${actions.length === 0 ? 'is-clear' : ''}`} aria-label="Actions à effectuer">
