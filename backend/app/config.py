@@ -134,10 +134,30 @@ class Settings:
     # URL frontend utilisée dans les emails (lien reset password etc.)
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "https://wealthly-six.vercel.app")
 
-    # GoCardless Bank Account Data (open banking sync, ex-Nordigen)
-    # Get credentials at: https://bankaccountdata.gocardless.com/user/secrets/
-    # Empty fallback acceptable : API GoCardless refusera, donc défense
-    # naturelle si pas configuré.
+    # Enable Banking (open banking DSP2 — remplace GoCardless depuis 2026-11).
+    # Control Panel : https://enablebanking.com/cp/applications
+    #  - ENABLE_BANKING_APP_ID : l'Application ID (sert de `kid` au JWT)
+    #  - ENABLE_BANKING_PRIVATE_KEY_B64 : la clé privée .pem encodée en base64
+    #    (ou ENABLE_BANKING_PRIVATE_KEY : le PEM brut, `\n` littéraux acceptés)
+    #  - ENABLE_BANKING_REDIRECT_URI : doit être déclarée à l'identique dans
+    #    l'application Enable Banking (la banque y renvoie ?code=&state=).
+    # Vide = section bancaire inactive (503 explicite), jamais de crash.
+    ENABLE_BANKING_APP_ID: str = os.getenv("ENABLE_BANKING_APP_ID", "").strip()
+    ENABLE_BANKING_PRIVATE_KEY_B64: str = os.getenv("ENABLE_BANKING_PRIVATE_KEY_B64", "").strip()
+    ENABLE_BANKING_PRIVATE_KEY: str = os.getenv("ENABLE_BANKING_PRIVATE_KEY", "")
+    # ⚠️ Doit être IDENTIQUE à l'URL déclarée dans l'application Enable Banking
+    # (« WealthLy », control panel) — slash final compris.
+    ENABLE_BANKING_REDIRECT_URI: str = os.getenv(
+        "ENABLE_BANKING_REDIRECT_URI",
+        "https://wealthly-six.vercel.app/"
+    )
+    ENABLE_BANKING_API_BASE: str = os.getenv("ENABLE_BANKING_API_BASE", "https://api.enablebanking.com")
+    # Durée de consentement demandée (plafonnée par la banque : maximum_consent_validity).
+    ENABLE_BANKING_CONSENT_DAYS: int = int(os.getenv("ENABLE_BANKING_CONSENT_DAYS", "180"))
+
+    # GoCardless Bank Account Data — fournisseur ACTUEL du router banking.py
+    # tant que la bascule Enable Banking n'est pas faite (voir
+    # docs/ENABLE_BANKING_MIGRATION.md).
     GOCARDLESS_SECRET_ID: str = os.getenv("GOCARDLESS_SECRET_ID", "")
     GOCARDLESS_SECRET_KEY: str = os.getenv("GOCARDLESS_SECRET_KEY", "")
     GOCARDLESS_REDIRECT_URI: str = os.getenv(
@@ -145,7 +165,6 @@ class Settings:
         "https://wealthly-six.vercel.app"
     )
     GOCARDLESS_API_BASE: str = "https://bankaccountdata.gocardless.com/api/v2"
-    # Durées maximales pour le consentement bancaire (90 jours max par défaut DSP2)
     GOCARDLESS_HISTORICAL_DAYS: int = int(os.getenv("GOCARDLESS_HISTORICAL_DAYS", "90"))
     GOCARDLESS_ACCESS_VALID_DAYS: int = int(os.getenv("GOCARDLESS_ACCESS_VALID_DAYS", "90"))
 

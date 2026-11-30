@@ -423,16 +423,11 @@ def _alembic_sync(schema_bootstrap_ok: bool) -> None:
 if _DB_OK:
     _alembic_sync(_SCHEMA_BOOTSTRAP_OK)
 
-# Surface GoCardless config status at startup so Railway logs make it
-# obvious whether the env vars are loaded in the container.
-if settings.GOCARDLESS_SECRET_ID and settings.GOCARDLESS_SECRET_KEY:
-    logger.warning("[gocardless] configured (secret_id=%s…)", settings.GOCARDLESS_SECRET_ID[:8])
-else:
-    logger.warning(
-        "[gocardless] NOT configured — set GOCARDLESS_SECRET_ID + GOCARDLESS_SECRET_KEY (currently id=%r key=%r)",
-        bool(settings.GOCARDLESS_SECRET_ID),
-        bool(settings.GOCARDLESS_SECRET_KEY),
-    )
+# Surface Enable Banking config status at startup so Railway logs make it
+# obvious whether the env vars are loaded in the container (and whether the
+# private key actually parses — a truncated base64 is the classic mistake).
+from app.services import enablebanking as _eb_service  # noqa: E402
+logger.warning("[enablebanking] %s", _eb_service.config_status())
 
 app = FastAPI(
     title=settings.APP_NAME,
