@@ -19,6 +19,73 @@ import { gsap as gsapTx } from '../utils/gsapSetup.js';
 import { useIsNarrow } from '../hooks/useIsNarrow.js';
 import { needsTransactionReview } from '../components/ActionCenter.jsx';
 import { summarizeAllocations } from '../lookThrough.js';
+import { CAT_SOURCE_REASON, groupByMerchant } from '../merchants.js';
+
+// Tri par marchand : une décision classe toutes les opérations d'un
+// marchand (et les prochaines, via une règle). Remplace le tri ligne à ligne
+// quand on ouvre « À classer » / « À confirmer ».
+function MerchantTriage({ transactions, categories, fmt, onCategorizeGroup, onMarkReviewed }) {
+  const [openPicker, setOpenPicker] = useState(null);
+  const [showAll, setShowAll] = useState(false);
+  const groups = useMemo(() => groupByMerchant(transactions), [transactions]);
+  if (!groups.length) return null;
+  const visible = showAll ? groups : groups.slice(0, 8);
+  return (
+    <section className="merchant-triage" aria-label="Tri par marchand">
+      <header className="merchant-triage-head">
+        <strong>Une décision par marchand</strong>
+        <span>{groups.length} marchand{groups.length > 1 ? 's' : ''} · vos choix s’appliquent aussi aux prochaines opérations</span>
+      </header>
+      <ul className="merchant-triage-list">
+        {visible.map(g => {
+          const cat = categories.find(c => c.id === g.categoryId);
+          const reason = g.catSource ? CAT_SOURCE_REASON[g.catSource] : null;
+          return (
+            <li key={g.key} className="merchant-triage-row">
+              <span className="merchant-triage-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color: cat?.color || 'var(--ink-3)' }} aria-hidden="true">
+                {cat?.icon || '?'}
+              </span>
+              <span className="merchant-triage-copy">
+                <strong>{g.name}</strong>
+                <small>
+                  {g.count} opération{g.count > 1 ? 's' : ''} · <span className="num">{fmt(g.total)}</span>
+                  {cat ? <> · proposé : <b>{cat.name}</b>{reason ? ` (${reason})` : ''}</> : <> · aucune catégorie fiable</>}
+                </small>
+              </span>
+              <span className="merchant-triage-actions">
+                {cat && onMarkReviewed && (
+                  <button type="button" className="ds-btn primary sm" onClick={() => onMarkReviewed(g.ids)}>
+                    <CheckCircle2 size={13}/> Valider
+                  </button>
+                )}
+                <span className="merchant-triage-pick">
+                  <button type="button" className="ds-btn ghost sm" onClick={() => setOpenPicker(openPicker === g.key ? null : g.key)} aria-expanded={openPicker === g.key}>
+                    {cat ? 'Changer' : 'Classer'}
+                  </button>
+                  {openPicker === g.key && (
+                    <span className="merchant-triage-picker">
+                      <CatPicker
+                        categories={categories}
+                        currentId={g.categoryId}
+                        onSelect={(catId) => { setOpenPicker(null); onCategorizeGroup?.({ ids: g.ids, categoryId: catId, name: g.name }); }}
+                        onClose={() => setOpenPicker(null)}
+                      />
+                    </span>
+                  )}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {groups.length > 8 && (
+        <button type="button" className="merchant-triage-more" onClick={() => setShowAll(s => !s)}>
+          {showAll ? 'Réduire' : `Voir les ${groups.length - 8} autres marchands`}
+        </button>
+      )}
+    </section>
+  );
+}
 
 const accountShortName = (acc) => {
   if (!acc) return 'un autre compte';
@@ -352,7 +419,7 @@ function TxFilterPanel({ children, onClose }) {
   );
 }
 
-export function Transactions({ transactions, accounts, categories, members = [], customRules = [], recurringIds, toggleRecurring, transferIds = new Set(), setTransferOverride, lookThrough = null, updateCategory, updateTags, deleteTransaction, createTransaction, fmt, initialAccountFilter, onConsumeInitialFilter, onCategorizeAI, aiCatRunning = false, aiCatSummary = null, onOpenAiPrompt, onAfterSync, initialReviewMode, onConsumeInitialReviewMode, onMarkReviewed }) {
+export function Transactions({ transactions, accounts, categories, members = [], customRules = [], recurringIds, toggleRecurring, transferIds = new Set(), setTransferOverride, lookThrough = null, onCategorizeGroup, updateCategory, updateTags, deleteTransaction, createTransaction, fmt, initialAccountFilter, onConsumeInitialFilter, onCategorizeAI, aiCatRunning = false, aiCatSummary = null, onOpenAiPrompt, onAfterSync, initialReviewMode, onConsumeInitialReviewMode, onMarkReviewed }) {
   const { t } = useTranslation();
   const latestTransactionMonth = transactions.reduce((latest, tx) => {
     const month = tx.date?.slice(0, 7) || '';
@@ -772,6 +839,18 @@ export function Transactions({ transactions, accounts, categories, members = [],
             )}
           </div>
         </section>
+      )}
+
+      {/* Automatique d'abord (carte ci-dessus), puis ce qui reste : une
+          décision par marchand plutôt que ligne par ligne. */}
+      {(reviewMode === 'unclassified' || reviewMode === 'confirm') && (
+        <MerchantTriage
+          transactions={filtered}
+          categories={categories}
+          fmt={fmt}
+          onCategorizeGroup={onCategorizeGroup}
+          onMarkReviewed={reviewMode === 'confirm' ? onMarkReviewed : null}
+        />
       )}
 
       <div className="filters-bar" ref={panelRef}>

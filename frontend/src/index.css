@@ -1975,6 +1975,13 @@ html, body {
 }
 
 /* Banner CTA pour 'configure ton mois type perso' quand on a deja des tx */
+.mon-compare-toggle {
+  display: block; margin: 4px 0 14px; padding: 6px 0;
+  border: 0; background: none; cursor: pointer;
+  font: 600 12.5px var(--font-sans); color: var(--accent);
+}
+.mon-compare-toggle:hover { text-decoration: underline; }
+.mon-compare-toggle:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: 4px; }
 .mon-cta-banner {
   display: flex;
   align-items: center;
@@ -4302,6 +4309,38 @@ html, body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Tri par marchand (« À classer » / « À confirmer ») */
+.merchant-triage {
+  border: 1px solid var(--border); background: var(--bg-elev);
+  border-radius: 12px; padding: 14px 16px; margin: 0 0 14px;
+}
+.merchant-triage-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.merchant-triage-head strong { font: 600 14px var(--font-sans); color: var(--ink); }
+.merchant-triage-head span { font: 400 12px var(--font-sans); color: var(--ink-3); }
+.merchant-triage-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.merchant-triage-row {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 9px 0; border-top: 1px solid var(--border);
+}
+.merchant-triage-row:first-child { border-top: none; }
+.merchant-triage-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; }
+.merchant-triage-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.merchant-triage-copy strong { font: 600 13.5px var(--font-sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.merchant-triage-copy small { font: 400 12px var(--font-sans); color: var(--ink-3); }
+.merchant-triage-copy small b { font-weight: 600; color: var(--ink-2); }
+.merchant-triage-actions { display: flex; align-items: center; gap: 6px; }
+.merchant-triage-pick { position: relative; }
+.merchant-triage-picker { position: absolute; right: 0; top: 100%; z-index: 40; width: 240px; }
+.merchant-triage-picker .cat-picker { left: auto; right: 0; width: 240px; max-height: 320px; }
+.merchant-triage-more {
+  margin-top: 8px; border: 0; background: none; padding: 4px 0; cursor: pointer;
+  font: 600 12px var(--font-sans); color: var(--accent);
+}
+@media (max-width: 640px) {
+  .merchant-triage-row { grid-template-columns: 32px minmax(0, 1fr); }
+  .merchant-triage-actions { grid-column: 2; }
+}
+
 /* Transparisation d'un virement interne (look-through) */
 .tx-lt-funded { color: var(--ink-3); font-weight: 400; }
 .tx-lookthrough { display: block; margin-top: 6px; min-width: 0; }

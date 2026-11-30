@@ -116,7 +116,7 @@ const VARIABLE_MONTHLY = [
   { account: A.bnpAlice, dayOfMonth: 26, label: 'Pharmacie Vaugirard', amount: 22,  category: 'health',      memberIds: [M.alice] },
   { account: A.caBob,    dayOfMonth: 16, label: 'RATP Navigo',        amount: 88,   category: 'transport',   memberIds: [M.bob] },
   { account: A.bnpAlice, dayOfMonth: 16, label: 'RATP Navigo',        amount: 88,   category: 'transport',   memberIds: [M.alice] },
-  { account: A.jointLcl, dayOfMonth: 20, label: 'Coiffeur Studio 14', amount: 65,   category: 'personal',    memberIds: [M.alice, M.bob] },
+  { account: A.jointLcl, dayOfMonth: 20, label: 'Coiffeur Studio 14', amount: 65,   category: 'personal_care_hair',    memberIds: [M.alice, M.bob] },
   { account: A.bnpAlice, dayOfMonth: 27, label: 'Zara',               amount: 79,   category: 'shopping',    memberIds: [M.alice] },
 ];
 
@@ -125,7 +125,7 @@ function buildTransactions() {
   const txs = [];
   let id = 1000;
 
-  const pushTx = (accountId, isoDate, label, amount, categoryId) => {
+  const pushTx = (accountId, isoDate, label, amount, categoryId, extra = {}) => {
     if (!isoDate) return;
     txs.push({
       id: `demo-tx-${id++}`,
@@ -137,6 +137,7 @@ function buildTransactions() {
       isManualCategory: false,
       isRecurringOverride: null,
       notes: '',
+      ...extra,
     });
   };
 
@@ -153,10 +154,14 @@ function buildTransactions() {
       }
     }
 
+    // Variation réaliste d'un mois à l'autre (les dépenses variables ne
+    // tombent jamais au centime près) — déterministe pour une démo stable.
+    const VARIATION = [1.08, 0.91, 1.14, 0.87, 1.03, 0.95];
     for (const v of VARIABLE_MONTHLY) {
       const iso = dateForCalendarMonth(m, v.dayOfMonth);
       if (!iso) continue;
-      pushTx(v.account, iso, v.label, -v.amount, v.category);
+      const amount = Math.round(v.amount * VARIATION[(m + v.dayOfMonth) % VARIATION.length] * 100) / 100;
+      pushTx(v.account, iso, v.label, -amount, v.category);
     }
 
     // Recharge Revolut depuis le Crédit Agricole, puis vraies dépenses sur
@@ -171,6 +176,15 @@ function buildTransactions() {
       pushTx(A.revolutBob, dateForCalendarMonth(m, 11), 'La Redoute', -89.9, 'shopping');
       pushTx(A.revolutBob, dateForCalendarMonth(m, 12), 'Uber', -14.5, 'transport');
       pushTx(A.revolutBob, dateForCalendarMonth(m, 18), 'Deliveroo', -27, 'restaurants');
+    }
+
+    // Opérations fraîchement synchronisées, à trier : illustrent le tri par
+    // marchand (Uber jamais vu → « À classer » ; Amazon proposé par l'IA →
+    // « À confirmer »).
+    if (m <= 1) {
+      pushTx(A.caBob, dateForCalendarMonth(m, 4), 'UBER *TRIP HELP.UBER.COM', m === 0 ? -12.4 : -15.2, null, { reviewStatus: 'pending', catSource: 'unknown' });
+      pushTx(A.caBob, dateForCalendarMonth(m, 21), 'UBER *TRIP HELP.UBER.COM', m === 0 ? -9.8 : -11.6, null, { reviewStatus: 'pending', catSource: 'unknown' });
+      pushTx(A.bnpAlice, dateForCalendarMonth(m, 9), 'AMAZON EU SARL PAYLI2441535', m === 0 ? -34.99 : -18.5, 'shopping', { reviewStatus: 'pending', catSource: 'llm' });
     }
 
     // Quelques variations one-shot pour étoffer certains mois

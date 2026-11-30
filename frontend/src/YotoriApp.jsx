@@ -24,6 +24,7 @@ import {
 import { classifyCashflowTransaction, FLOW_KINDS } from './financeEngine.js';
 import { buildLookThrough, lookThroughCategorySplit } from './lookThrough.js';
 import { buildSetupSteps } from './setupChecklist.js';
+import { findMerchantSiblings, merchantName, merchantRulePattern } from './merchants.js';
 import { useRates } from './hooks/useRates.js';
 import { useBaseCurrency } from './hooks/useBaseCurrency.js';
 import { useQuotes } from './hooks/useQuotes.js';
@@ -296,6 +297,13 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   // la règle aux tx historiques du marchand. null = idle, sinon les infos
   // pour rendre la bannière + appeler /apply-retroactively.
   const [learningOffer, setLearningOffer] = useState(null);
+  // Bandeau « appliquer à tout le marchand » après une correction de catégorie.
+  const [merchantOffer, setMerchantOffer] = useState(null);
+  useEffect(() => {
+    if (!merchantOffer) return undefined;
+    const timer = setTimeout(() => setMerchantOffer(null), 15000);
+    return () => clearTimeout(timer);
+  }, [merchantOffer]);
   // IDs des nouvelles tx ramenées par la dernière sync GoCardless. Alimente
   // la PostSyncReviewModal qui propose à l'user de valider les catégories
   // attribuées automatiquement. null = pas de modale, [] = aucune nouvelle tx
@@ -1318,14 +1326,12 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
 
   const thisMonthStats = useMemo(() => monthlyEvolution.find(x => x.month === currentMonth) || { income: 0, funding: 0, resources: 0, expenses: 0, net: 0, fixed: 0, variable: 0, savings: 0 }, [monthlyEvolution, currentMonth]);
 
-  // Category breakdown for current month, with previous 3-month avg
-  const categoryAnalysis = useMemo(() => {
-    const result = {};
-    const lastMonths = monthlyEvolution.slice(-4, -1).map(m => m.month);
-    categories.filter(c => c.type === 'expense').forEach(cat => {
-      result[cat.id] = { current: 0, history: {}, avg3m: 0 };
-      lastMonths.forEach(m => { result[cat.id].history[m] = 0; });
-    });
+  // Dépenses par catégorie et par mois — SOURCE UNIQUE pour l'analyse par
+  // catégorie : alertes de budget, enveloppes (Budget) et historique 12 mois.
+  // Même lecture que les totaux (financeEngine) + transparisation des
+  // virements. { [catId]: { [month]: { amount, txs: [{ id, amount }] } } }
+  const categoryMonthly = useMemo(() => {
+    const byCat = {};
     visibleTransactions.forEach(t => {
       const acc = accounts.find(a => a.id === t.accountId);
       const cat = categories.find(c => c.id === t.categoryId);
@@ -1343,9 +1349,10 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       if (flow.kind !== FLOW_KINDS.EXPENSE) return;
       const m = flow.month;
       const add = (catId, amount) => {
-        if (!result[catId]) result[catId] = { current: 0, history: {}, avg3m: 0 };
-        if (m === currentMonth) result[catId].current += amount;
-        else if (lastMonths.includes(m)) result[catId].history[m] = (result[catId].history[m] || 0) + amount;
+        if (!byCat[catId]) byCat[catId] = {};
+        if (!byCat[catId][m]) byCat[catId][m] = { amount: 0, txs: [] };
+        byCat[catId][m].amount += amount;
+        byCat[catId][m].txs.push({ id: t.id, amount });
       };
       if (jointContribIds.has(t.id)) { add('joint-contribution', flow.amount); return; }
       // Virement compté comme dépense dans ce périmètre (le compte
@@ -1368,13 +1375,32 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       }
       add(t.categoryId || 'uncategorized', flow.amount);
     });
+    return byCat;
+  }, [visibleTransactions, categories, accounts, memberShare, transferIds, jointContribIds, activeMemberId, incomeShiftSettings, lookThrough]);
+
+  // Category breakdown for current month, with previous 3-month avg
+  // (dérivé de categoryMonthly : mêmes chiffres partout).
+  const categoryAnalysis = useMemo(() => {
+    const result = {};
+    const lastMonths = monthlyEvolution.slice(-4, -1).map(m => m.month);
+    categories.filter(c => c.type === 'expense').forEach(cat => {
+      result[cat.id] = { current: 0, history: {}, avg3m: 0 };
+      lastMonths.forEach(m => { result[cat.id].history[m] = 0; });
+    });
+    for (const [catId, months] of Object.entries(categoryMonthly)) {
+      if (!result[catId]) result[catId] = { current: 0, history: {}, avg3m: 0 };
+      result[catId].current += months[currentMonth]?.amount || 0;
+      for (const m of lastMonths) {
+        if (months[m]) result[catId].history[m] = (result[catId].history[m] || 0) + months[m].amount;
+      }
+    }
     Object.values(result).forEach(v => {
       v.current = Math.max(0, v.current);
       const histVals = Object.values(v.history);
       v.avg3m = histVals.length > 0 ? histVals.reduce((s, x) => s + Math.max(0, x), 0) / histVals.length : 0;
     });
     return result;
-  }, [visibleTransactions, categories, currentMonth, monthlyEvolution, accounts, memberShare, transferIds, jointContribIds, activeMemberId, incomeShiftSettings, lookThrough]);
+  }, [categoryMonthly, categories, currentMonth, monthlyEvolution]);
 
   // Number of budget categories the user has overspent this month — drives
   // the red dot on the "Budgets" nav button so the user notices without
@@ -1823,28 +1849,88 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       showToast(t('toasts.genericError', { message: err.message }), 'error');
       return;
     }
-    if (!tx?.label) return;
-    const suggested = extractMerchantFromLabel(tx.label) || '';
-    if (suggested.length < 2) return; // not enough to build a meaningful rule
-    // Don't offer a rule if we already have one for the same (suggested, target).
-    const existing = customRules.some(r =>
-      r.pattern.toLowerCase() === suggested.toLowerCase() && r.categoryId === categoryId
+    if (resp?.learned_rule || !tx) return;
+    // « Une décision par marchand » : au lieu d'une boîte de confirmation
+    // système puis d'un éditeur de règle, un bandeau non bloquant propose
+    // d'appliquer le choix aux autres opérations du marchand ET aux
+    // prochaines (règle créée en un clic).
+    const name = merchantName(tx);
+    const pattern = merchantRulePattern(name);
+    if (!pattern) return;
+    const ruleExists = customRules.some(r =>
+      String(r.pattern || '').toLowerCase() === pattern.toLowerCase() && r.categoryId === categoryId
     );
-    if (existing) return;
+    const siblings = findMerchantSiblings(tx, transactions, { targetCategoryId: categoryId, transferIds });
+    if (ruleExists && siblings.length === 0) return;
     const cat = categories.find(c => c.id === categoryId);
-    // Ask before popping the rule editor — was too aggressive when it opened
-    // systematically on every category change. User can say no and keep
-    // working; they can still create rules manually from Réglages.
-    const accept = window.confirm(
-      `Créer une règle pour catégoriser automatiquement les futures transactions « ${suggested} » en « ${cat?.name || categoryId} » ?`
-    );
-    if (!accept) return;
-    setRuleModal({
+    setMerchantOffer({
       txId,
       categoryId,
-      suggested,
       categoryName: cat?.name || categoryId,
+      name,
+      pattern,
+      ruleExists,
+      siblingIds: siblings.map(s => s.id),
     });
+  };
+
+  // Applique une décision à tout un marchand : opérations passées (hors
+  // choix manuels) + règle pour les prochaines. Utilisé par le bandeau après
+  // une correction ET par le tri groupé (« Classer » sur un groupe).
+  const applyMerchantCategory = async ({ categoryId, pattern, ruleExists = false, siblingIds = [], name }) => {
+    if (!categoryId || categoryId === 'transfer') return;
+    const ids = new Set(siblingIds);
+    const before = transactions.filter(x => ids.has(x.id));
+    setTransactions(prev => prev.map(x => ids.has(x.id)
+      ? { ...x, categoryId, catSource: 'user_rule', reviewStatus: 'reviewed' }
+      : x));
+    try {
+      if (pattern && !ruleExists) {
+        const newRule = await api.rules.create({ pattern, category_slug: categoryId, source: 'learned' });
+        setCustomRules(prev => [...prev, { pattern, categoryId, source: 'learned', _id: newRule.id }]);
+        // Le backend reclasse aussi les opérations qui matchent le motif sans
+        // avoir été repérées côté navigateur (autres membres, historique).
+        if (newRule?.id) await api.transactions.applyRuleRetroactively(newRule.id);
+      } else if (siblingIds.length) {
+        await Promise.allSettled(siblingIds.map(id => api.transactions.update(id, { category_slug: categoryId })));
+      }
+      if (siblingIds.length) await api.transactions.markReviewed(siblingIds).catch(() => {});
+      const cat = categories.find(c => c.id === categoryId);
+      const n = siblingIds.length;
+      showToast(n > 0
+        ? `${name || 'Marchand'} → ${cat?.name || categoryId} : ${n} autre${n > 1 ? 's' : ''} opération${n > 1 ? 's' : ''} reclassée${n > 1 ? 's' : ''}, les prochaines suivront.`
+        : `Les prochaines opérations ${name || ''} iront en ${cat?.name || categoryId}.`, 'success');
+      reloadAll().catch(() => {});
+    } catch (err) {
+      const byId = new Map(before.map(x => [x.id, x]));
+      setTransactions(prev => prev.map(x => byId.get(x.id) || x));
+      showToast(t('toasts.genericError', { message: err.message }), 'error');
+    }
+  };
+
+  // Tri groupé : classe d'un coup toutes les opérations d'un marchand
+  // (choix explicite → manuel + validé) puis applique la règle au reste.
+  const categorizeMerchantGroup = async ({ ids, categoryId, name }) => {
+    if (!ids?.length || !categoryId) return;
+    if (categoryId === 'transfer') {
+      await Promise.allSettled(ids.map(id => setTransferOverride(id, true)));
+      return;
+    }
+    const idSet = new Set(ids);
+    setTransactions(prev => prev.map(x => idSet.has(x.id)
+      ? { ...x, categoryId, isManualCategory: true, reviewStatus: 'reviewed' }
+      : x));
+    const results = await Promise.allSettled(ids.map(id =>
+      api.transactions.update(id, { category_slug: categoryId, is_manual_category: true, review_status: 'reviewed' })));
+    if (results.every(r => r.status === 'rejected')) {
+      showToast(t('toasts.genericError', { message: results[0].reason?.message || 'échec' }), 'error');
+      reloadAll().catch(() => {});
+      return;
+    }
+    const pattern = merchantRulePattern(name);
+    const ruleExists = !!pattern && customRules.some(r =>
+      String(r.pattern || '').toLowerCase() === pattern.toLowerCase() && r.categoryId === categoryId);
+    await applyMerchantCategory({ categoryId, pattern, ruleExists, siblingIds: [], name });
   };
 
   const markTransactionsReviewed = async (ids) => {
@@ -3279,6 +3365,42 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
         onAfterValidate={() => { reloadAll(); }}
       />
 
+      {merchantOffer && !learningOffer && (
+        <div className="learning-banner merchant-offer" role="status">
+          <div className="learning-banner-text">
+            <span className="learning-banner-icon" aria-hidden="true">✦</span>
+            <span>
+              <strong>{merchantOffer.name}</strong> → <strong>{merchantOffer.categoryName}</strong>.{' '}
+              {merchantOffer.siblingIds.length > 0
+                ? <>Appliquer aussi aux <strong>{merchantOffer.siblingIds.length}</strong> autre{merchantOffer.siblingIds.length > 1 ? 's' : ''} opération{merchantOffer.siblingIds.length > 1 ? 's' : ''} et aux prochaines ?</>
+                : <>Classer aussi les prochaines opérations de ce marchand ?</>}
+            </span>
+          </div>
+          <div className="learning-banner-actions">
+            <button
+              className="ds-btn primary sm"
+              onClick={() => { const offer = merchantOffer; setMerchantOffer(null); applyMerchantCategory(offer); }}
+            >
+              Appliquer
+            </button>
+            <button
+              className="ds-btn ghost sm"
+              title="Choisir un autre mot-clé ou en faire un virement interne"
+              onClick={() => {
+                const offer = merchantOffer;
+                setMerchantOffer(null);
+                setRuleModal({ txId: offer.txId, categoryId: offer.categoryId, suggested: offer.name, categoryName: offer.categoryName });
+              }}
+            >
+              Personnaliser
+            </button>
+            <button className="ds-btn ghost sm" onClick={() => setMerchantOffer(null)}>
+              Juste celle-ci
+            </button>
+          </div>
+        </div>
+      )}
+
       {learningOffer && (
         <div className="learning-banner" role="status">
           <div className="learning-banner-text">
@@ -3683,6 +3805,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
                 monthlyEvolution={monthlyEvolution} thisMonthStats={thisMonthStats}
                 anomalies={anomalies}
                 categoryAnalysis={categoryAnalysis}
+                categoryMonthly={categoryMonthly}
+                budgets={budgets} setBudget={setBudget}
                 fixedCharges={fixedCharges} saveFixedCharge={saveFixedCharge} deleteFixedCharge={deleteFixedCharge}
                 refMonth={refMonth} saveRefMonth={saveRefMonth}
                 refMonthScope={refMonthScope}
@@ -3765,6 +3889,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             recurringIds={recurringIds} toggleRecurring={toggleRecurring}
             transferIds={transferIds} setTransferOverride={setTransferOverride}
             lookThrough={lookThrough}
+            onCategorizeGroup={categorizeMerchantGroup}
             updateCategory={updateTransactionCategory} updateTags={updateTransactionTags} deleteTransaction={deleteTransaction} createTransaction={createTransaction} fmt={fmt}
             initialAccountFilter={txInitialAccountFilter}
             onConsumeInitialFilter={() => setTxInitialAccountFilter(null)}

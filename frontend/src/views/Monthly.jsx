@@ -39,6 +39,8 @@ import { useIsNarrow } from '../hooks/useIsNarrow.js';
 import { RefMonthEditor } from '../components/RefMonthEditor.jsx';
 import { FiftyThirtyTwentyModal } from '../components/FiftyThirtyTwentyModal.jsx';
 import { SubscriptionsSummary } from './Subscriptions.jsx';
+import { CategoryEnvelopes } from './budget/CategoryEnvelopes.jsx';
+import { CategoryHistoryPanel } from './budget/CategoryHistoryPanel.jsx';
 
 const SAVING_SLUGS = new Set(['savings']);
 const SAVING_KEYWORDS = ['saving', 'virement', 'transfer', 'epargne', 'épargne', 'livret'];
@@ -86,6 +88,9 @@ export function Monthly({
   recurringIds, recurringGroups,
   monthlyEvolution, thisMonthStats,
   categoryAnalysis,
+  categoryMonthly = {},
+  budgets = {},
+  setBudget,
   fixedCharges, saveFixedCharge, deleteFixedCharge,
   refMonth, saveRefMonth,
   refMonthScope = 'household',
@@ -114,6 +119,8 @@ export function Monthly({
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [showEditor, setShowEditor] = useState(false);
   const [show5030, setShow5030] = useState(false);
+  const [historyCat, setHistoryCat] = useState(null);       // historique 12 mois ouvert
+  const [showCompare, setShowCompare] = useState(false);    // comparaison au mois type (repliée)
   const [expandedRows, setExpandedRows] = useState(() => {
     try { return new Set(JSON.parse(localStorage.getItem('yotori:monthly_expanded') || '[]')); }
     catch { return new Set(); }
@@ -867,6 +874,24 @@ export function Monthly({
         />
       )}
 
+      {/* ── Enveloppes par catégorie : le cœur du suivi de budget ──────
+           Remplies automatiquement (moyenne 3 mois), rythme du mois,
+           projection, tendance ; clic = historique 12 mois. */}
+      {!isChildScope && (
+        <CategoryEnvelopes
+          categoryMonthly={categoryMonthly}
+          categories={categories}
+          month={selectedMonth}
+          currentMonth={currentMonth}
+          monthLabel={monthHumanLabel(selectedMonth).toLowerCase()}
+          userBudgets={budgets}
+          canEditBudgets={isHouseholdScope && !!setBudget}
+          onSetBudget={setBudget}
+          onOpenHistory={setHistoryCat}
+          fmt={fmt}
+        />
+      )}
+
       {/* ── 50/30/20 strip inline ───────────────────────────────────
            Surfacé en haut pour que la lecture besoins/envies/épargne soit
            immédiate. Le détail (recos + comparaison mois type) reste dans
@@ -971,7 +996,14 @@ export function Monthly({
       {/* ── Comparaison par categorie — accordeon ─────────────────────
            Une ligne par categorie : Mois type vs Mois en cours + delta.
            Clic = deplie les transactions du mois pour cette categorie. */}
+      {/* Comparaison au mois type saisi : conservée, mais repliée — les
+          enveloppes ci-dessus (même périmètre que le réel) font foi. */}
       {!isChildScope && hasRefMonth && (
+        <button type="button" className="mon-compare-toggle" onClick={() => setShowCompare(s => !s)} aria-expanded={showCompare}>
+          {showCompare ? 'Masquer la comparaison au mois type' : 'Comparer au mois type saisi'}
+        </button>
+      )}
+      {!isChildScope && hasRefMonth && showCompare && (
         <MonthlyCompareTable
           sections={parentGroupedSections}
           monthTx={[...classifiedBudgetTx, ...(jointFunding.transactions || [])]}
@@ -980,6 +1012,18 @@ export function Monthly({
           expandedRows={expandedRows}
           toggleRow={toggleRow}
           selectedMonthLabel={monthHumanLabel(selectedMonth)}
+        />
+      )}
+
+      {historyCat && (
+        <CategoryHistoryPanel
+          catId={historyCat}
+          categoryMonthly={categoryMonthly}
+          categories={categories}
+          transactions={transactions}
+          month={selectedMonth}
+          fmt={fmt}
+          onClose={() => setHistoryCat(null)}
         />
       )}
 
