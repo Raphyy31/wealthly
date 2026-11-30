@@ -385,7 +385,7 @@
     "accounts": {
       "title": "Accounts &",
       "titleAccent": "sync.",
-      "intro": "Your bank accounts and their automatic connections via GoCardless. Connect a bank, or import a CSV to get started.",
+      "intro": "Your bank accounts and their automatic PSD2 connections. Connect a bank, or import a CSV to get started.",
       "bankAccounts": "Bank accounts",
       "importCsv": "Import CSV",
       "emptyAccounts": "No accounts yet. Connect a bank below or import a CSV.",
@@ -476,7 +476,7 @@
       "fetchAccounts": "Fetch accounts",
       "fetchAccountsTitle": "Fetch the accounts authorized by your bank",
       "disconnect": "Disconnect",
-      "footnote": "Secure connection via <strong>GoCardless</strong> (PSD2 open banking). Your bank credentials never pass through Yotori Finance.",
+      "footnote": "Secure <strong>PSD2</strong> open banking connection. Your bank credentials never pass through Yotori Finance.",
       "syncedSummary_one": "✅ {{imported}} new transaction, {{skipped}} skipped",
       "syncedSummary_other": "✅ {{imported}} new transactions, {{skipped}} skipped",
       "syncedErrors": "{{imported}} imported · {{skipped}} skipped · errors: {{errors}}",

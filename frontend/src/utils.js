@@ -83,6 +83,10 @@ export function formatBankName(rawName, preferredName = null) {
   if (preferredName && !String(preferredName).includes('_')) return String(preferredName).trim();
   const raw = String(rawName || preferredName || '').trim();
   if (!raw) return 'Banque';
+  // Enable Banking désigne les banques par leur nom lisible (« BNP Paribas ») :
+  // on le garde tel quel. Seuls les identifiants d'institution GoCardless
+  // (« BNP_PARIBAS_BNPAFRPP ») sont reformatés.
+  if (!raw.includes('_')) return raw;
   const upper = raw.toUpperCase();
   const known = KNOWN_BANK_NAMES.find(([prefix]) => upper === prefix || upper.startsWith(`${prefix}_`));
   if (known) return known[1];
@@ -333,6 +337,23 @@ export const isExplicitBankTransfer = (transaction) => {
   if (!transaction) return false;
   const label = String(transaction.label || transaction.description || '');
   return BANK_TRANSFER_CREDIT_HINT.test(label) && !CARD_REFUND_HINT.test(label);
+};
+
+// Compte alimenté par la synchro bancaire (DSP2), quel que soit le
+// fournisseur : « gocardless » (historique) ou « enablebanking ».
+export const BANK_SYNC_SOURCES = Object.freeze(['gocardless', 'enablebanking']);
+export const isBankSyncedSource = (source) => BANK_SYNC_SOURCES.includes(source);
+
+// Nom d'affichage d'un compte, désambiguïsé : deux « Compte courant »
+// deviennent « Compte courant · BNP Paribas » et « Compte courant · Crédit
+// Agricole ». Un nom unique reste tel quel.
+export const accountDisplayName = (account, accounts = []) => {
+  if (!account) return '';
+  const name = (account.name || account.bank || 'Compte').trim();
+  const clash = accounts.some(other => other.id !== account.id && (other.name || '').trim().toLowerCase() === name.toLowerCase());
+  return clash && account.bank && account.bank.trim().toLowerCase() !== name.toLowerCase()
+    ? `${name} · ${account.bank}`
+    : name;
 };
 
 // Compatibilité avec les comptes créés avant l'ajout du flag `is_joint` : un
@@ -683,6 +704,7 @@ export const buildInsightsSnapshot = ({
   netWorth = null, liquidWealth = null,
   monthIncome = 0, monthExpenses = 0, monthSavings = 0,
   troughAmount = null, troughDate = null, currency = 'EUR',
+  categoryMonthly = null,
 }) => {
   const round = (v) => (v == null ? null : Math.round(v));
   const fmtInt = (v) => `${Math.round(Math.abs(v))}`.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' €';
@@ -697,15 +719,24 @@ export const buildInsightsSnapshot = ({
   };
   const prev3 = [1, 2, 3].map(k => shiftMonth(currentMonth, -k));
 
-  // Somme des dépenses par (catégorie, mois)
+  // Somme des dépenses par (catégorie, mois). Si la série canonique du
+  // budget est fournie (virements, épargne et transparisation déjà traités),
+  // on la reprend : le Coach parle alors des MÊMES chiffres que Budget.
   const byCat = {};
-  transactions.forEach(t => {
-    if (!t || t.amount >= 0) return; // dépenses uniquement
-    const mk = monthKey(t.date);
-    const cid = t.categoryId || 'uncategorized';
-    (byCat[cid] = byCat[cid] || {});
-    byCat[cid][mk] = (byCat[cid][mk] || 0) + Math.abs(t.amount);
-  });
+  if (categoryMonthly) {
+    for (const [cid, months] of Object.entries(categoryMonthly)) {
+      byCat[cid] = {};
+      for (const [mk, cell] of Object.entries(months)) byCat[cid][mk] = Math.max(0, cell?.amount ?? cell ?? 0);
+    }
+  } else {
+    transactions.forEach(t => {
+      if (!t || t.amount >= 0) return; // dépenses uniquement
+      const mk = monthKey(t.date);
+      const cid = t.categoryId || 'uncategorized';
+      (byCat[cid] = byCat[cid] || {});
+      byCat[cid][mk] = (byCat[cid][mk] || 0) + Math.abs(t.amount);
+    });
+  }
 
   const top = Object.entries(byCat).map(([cid, months]) => {
     const cur = months[currentMonth] || 0;

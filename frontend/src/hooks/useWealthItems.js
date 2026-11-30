@@ -5,6 +5,7 @@
 
 import { useMemo } from 'react';
 import { BACKEND_TO_SUBTYPE, SUBTYPE_TO_CATEGORY } from '../types/wealth.js';
+import { isBankSyncedSource } from '../utils.js';
 
 const accountToWealthItem = (a, accountBalances = {}) => {
   // Fall back to role-based subtype when account.type is unspecific
@@ -25,7 +26,7 @@ const accountToWealthItem = (a, accountBalances = {}) => {
     name: a.name,
     currency: a.currency || 'EUR',
     value,
-    syncMode: a.source === 'gocardless' ? 'synced' : 'manual',
+    syncMode: isBankSyncedSource(a.source) ? 'synced' : 'manual',
     lastSyncedAt: a.lastSyncedAt || null,
     connectionId: a.connectionId || null,
     memberIds: a.memberIds || [],

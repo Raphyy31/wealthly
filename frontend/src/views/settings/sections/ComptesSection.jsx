@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Wallet, Upload, Edit3, Trash2, ArrowLeftRight, ChevronDown, AlertTriangle, Link2 } from 'lucide-react';
 import { Combobox } from '../../../components/Combobox.jsx';
 import { BusyButton } from '../../../components/ui/BusyButton.jsx';
-import { ACCOUNT_ROLES, ACCOUNT_ROLE_KEYS, suggestAccountRole, SUPPORTED_CURRENCIES, bankColor } from '../../../utils.js';
+import { ACCOUNT_ROLES, ACCOUNT_ROLE_KEYS, suggestAccountRole, SUPPORTED_CURRENCIES, bankColor, isBankSyncedSource } from '../../../utils.js';
 import { gsap } from '../../../utils/gsapSetup.js';
 import { MergeModal } from '../modals/MergeModal.jsx';
 import { BankConnectionsSection } from './BankConnectionsSection.jsx';
@@ -125,12 +125,12 @@ export function ComptesSection({ accounts, accountBalances, members, transaction
           {accounts.map(a => {
             const role = a.role || 'principal';
             const tint = ROLE_TINT[role] || ROLE_TINT.principal;
-            const isGocardless = a.source === 'gocardless' || !!a.externalId;
+            const isGocardless = isBankSyncedSource(a.source) || !!a.externalId;
             const accTx = role === 'principal' ? transactions.filter(t => t.accountId === a.id) : [];
             const otherIds = accounts.filter(x => x.id !== a.id).map(x => x.id);
             const suggestion = role === 'principal' ? suggestAccountRole(accTx, otherIds) : null;
             const showSuggestion = suggestion && suggestion.role && suggestion.role !== 'principal' && suggestion.confidence !== 'low';
-            const noTxOnGoCardless = isGocardless && (a.source === 'gocardless') && accounts && transactions && transactions.filter(t => t.accountId === a.id).length === 0;
+            const noTxOnGoCardless = isGocardless && isBankSyncedSource(a.source) && accounts && transactions && transactions.filter(t => t.accountId === a.id).length === 0;
             const isEditing = editingId === a.id;
 
             return (
@@ -176,7 +176,7 @@ export function ComptesSection({ accounts, accountBalances, members, transaction
                       {a.iban && <><span className="acc-sep">·</span><span className="acc-iban">•••• {a.iban.replace(/\s/g, '').slice(-4)}</span></>}
                       <span className="acc-sep">·</span>
                       <span className={`acc-src ${isGocardless ? 'is-gocardless' : ''}`}>
-                        {isGocardless ? 'GoCardless' : 'Manuel'}
+                        {isGocardless ? 'Synchronisé' : 'Manuel'}
                       </span>
                       {noTxOnGoCardless && (
                         <span className="acc-warn" title="Aucune transaction récupérée — vérifie la connexion ou les permissions">

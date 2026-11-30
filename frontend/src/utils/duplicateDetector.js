@@ -13,6 +13,8 @@
 // Heuristique stricte (booleenne) — meme nom normalise (Levenshtein <= 0.2)
 // + meme membre partage + meme type/role + sources differentes.
 
+import { isBankSyncedSource } from '../utils.js';
+
 const ACCENT_RE = new RegExp('[\\u0300-\\u036F]', 'g');
 
 const normalize = (s) => (s || '')
@@ -105,8 +107,8 @@ export function detectDuplicates(items) {
       if (!nameSame) continue;
       // Ordre : on met le "manuel" comme accountItem, le "sync" comme assetItem
       // pour reutiliser le merge modal existant (qui s'attend a ce schema).
-      const aIsManual = (a.meta?.source || '') !== 'gocardless';
-      const bIsManual = (b.meta?.source || '') !== 'gocardless';
+      const aIsManual = !isBankSyncedSource(a.meta?.source || '');
+      const bIsManual = !isBankSyncedSource(b.meta?.source || '');
       // Cas typique : 1 manuel + 1 sync -> pair
       if (aIsManual !== bIsManual) {
         const accountItem = aIsManual ? a : b;

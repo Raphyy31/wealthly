@@ -385,7 +385,7 @@
     "accounts": {
       "title": "Comptes &",
       "titleAccent": "synchronisation.",
-      "intro": "Tes comptes bancaires et leurs connexions automatiques via GoCardless. Connecte une banque, ou importe un CSV pour démarrer.",
+      "intro": "Vos comptes bancaires et leurs connexions automatiques (DSP2). Connectez une banque, ou importez un CSV pour démarrer.",
       "bankAccounts": "Comptes bancaires",
       "importCsv": "Importer un CSV",
       "emptyAccounts": "Aucun compte pour le moment. Connecte une banque ci-dessous ou importe un CSV.",
@@ -476,7 +476,7 @@
       "fetchAccounts": "Récupérer les comptes",
       "fetchAccountsTitle": "Récupérer les comptes autorisés par votre banque",
       "disconnect": "Déconnecter",
-      "footnote": "Connexion sécurisée via <strong>GoCardless</strong> (PSD2 open banking). Vos identifiants bancaires ne transitent pas par Yotori Finance.",
+      "footnote": "Connexion sécurisée par open banking (<strong>DSP2</strong>). Vos identifiants bancaires ne transitent pas par Yotori Finance.",
       "syncedSummary_one": "✅ {{imported}} nouvelle transaction, {{skipped}} ignorée",
       "syncedSummary_other": "✅ {{imported}} nouvelles transactions, {{skipped}} ignorées",
       "syncedErrors": "{{imported}} importées · {{skipped}} ignorées · erreurs : {{errors}}",

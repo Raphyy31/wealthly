@@ -81,7 +81,7 @@ export function BanksMarquee() {
       <div className="bm-heading">
         <span className="bm-eyebrow">— Compatible avec</span>
         <h2 className="bm-title">Votre <em>banque.</em></h2>
-        <p className="bm-sub">Connexion DSP2 via GoCardless — agréé Banque de France.</p>
+        <p className="bm-sub">Connexion open banking DSP2, via un prestataire agréé.</p>
       </div>
 
       <div className="bm-track-mask">

@@ -174,7 +174,7 @@ export function SyncButton({ onAfterSync }) {
       try {
         const res = await syncOne(c.id);
         if (res.status === 'rate_limited') {
-          totals.errors.push('GoCardless limite temporairement les mises à jour. Réessai automatique plus tard.');
+          totals.errors.push('Votre banque limite temporairement les mises à jour. Réessai automatique plus tard.');
           break;
         }
         totals.imported += res.imported || 0;
@@ -250,7 +250,7 @@ export function SyncButton({ onAfterSync }) {
               Synchronisation banques
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 2 }}>
-              {connections.length} connexion{connections.length > 1 ? 's' : ''} · GoCardless DSP2
+              {connections.length} connexion{connections.length > 1 ? 's' : ''} · DSP2
             </div>
           </div>
 

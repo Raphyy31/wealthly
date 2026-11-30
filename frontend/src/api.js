@@ -760,7 +760,11 @@ export const banking = {
     post('/banking/connect', { bank_name: bankName, bank_country: bankCountry }, { timeoutMs: 40000, affectsBackendHealth: false }),
 
   /** Complete after the bank redirects back with ?ref={state}. */
-  complete: (state) => post('/banking/complete', { state }, { timeoutMs: 40000, affectsBackendHealth: false }),
+  complete: (state, { code = null, error = null, errorDescription = null } = {}) => post('/banking/complete', {
+    state,
+    ...(code ? { code } : {}),
+    ...(error ? { error, error_description: errorDescription || undefined } : {}),
+  }, { timeoutMs: 40000, affectsBackendHealth: false }),
 
   /** Reconnexion en un clic d'une connexion existante (consentement DSP2
    *  expiré/proche de l'expiration). Réutilise la banque d'origine → renvoie

@@ -19,6 +19,9 @@ const CANCEL_LS = 'yotori:subsCancel';
 
 const EUR0 = (v) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(v || 0));
 
+// Sigles gardés en capitales à l'affichage.
+const KNOWN_ACRONYMS = new Set(['EDF', 'GDF', 'AXA', 'SFR', 'BNP', 'LCL', 'CIC', 'HSBC', 'ING', 'SNCF', 'RATP', 'MAAF', 'MACIF', 'MAIF', 'MMA', 'GMF', 'OVH', 'IKEA', 'BP', 'TV', 'UGC', 'CAF']);
+
 // Strip FR banking prefixes + payment processors, pick the merchant token.
 function normalizeMerchant(label) {
   const PROCESSORS = ['paypal', 'sumup', 'adyen', 'stripe', 'square', 'payplug', 'lyfpay', 'alma', 'klarna', 'paylib', 'lydia', 'qonto', 'shopify', 'wise', 'apple pay', 'google pay'];
@@ -29,21 +32,45 @@ function normalizeMerchant(label) {
     .replace(procRe, '')
     .replace(/^[*\s]+/, '')
     .replace(/\s+\d{2}\/\d{2}(\/\d{2,4})?(\s|$).*$/g, '')
-    .replace(/\s+(LU|FR|EN|US|GB|DE|ES|IT|BE|CH|NL|IE)\b.*$/i, '')
+    // Code pays bancaire uniquement en DERNIER mot et en capitales (« AMAZON
+    // EU SARL LU ») — avant, « Salle de sport » devenait « Salle » (« de »).
+    .replace(/\s+(LU|FR|EN|US|GB|DE|ES|IT|BE|CH|NL|IE)$/, '')
     .replace(/\s+\d{4,}.*$/, '')
     .replace(/\s{2,}/g, ' ')
     .trim();
   const out = stripped.length > 28 ? stripped.slice(0, 28) + '…' : stripped;
   // Title-case pour l'affichage (les libellés bancaires sont souvent en CAPS).
-  return out.replace(/\b\w/g, c => c.toUpperCase()).replace(/\B\w/g, c => c.toLowerCase());
+  // Unicode (« EDF ÉNERGIE » → « EDF Énergie », plus « Edf ÉNergie ») ; les
+  // sigles courts en capitales (EDF, AXA, SFR) restent en capitales.
+  return out.replace(/\p{L}[\p{L}'’]*/gu, w => (KNOWN_ACRONYMS.has(w.toUpperCase())
+    ? w.toUpperCase()
+    : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()));
 }
 
-/** Détecte les abonnements depuis les transactions des 6 derniers mois. */
-export function detectSubscriptions(transactions, categories) {
+// Catégories qui ne sont jamais des « abonnements » à résilier, même
+// prélevées chaque mois au même montant (loyer, crédit, crèche, épargne…).
+const NEVER_SUBSCRIPTION_ROOTS = new Set(['housing', 'loans', 'children', 'savings', 'financial', 'income', 'salary', 'transfer', 'taxes']);
+// Achats courants : un même montant chaque mois y est une coïncidence, pas
+// un abonnement (sauf s'ils sont explicitement classés « Abonnements »).
+const PURCHASE_CATEGORIES = new Set(['shopping', 'groceries', 'restaurants', 'travel', 'fuel']);
+const RECURRING_MAX_MONTHLY = 200;   // au-delà : charge lourde, pas un abonnement
+const RECURRING_MIN_MONTHS = 3;
+
+/** Détecte les abonnements depuis les transactions des 6 derniers mois :
+ *  la catégorie « Abonnements », MAIS AUSSI tout prélèvement récurrent à
+ *  montant stable (box internet, forfait, assurance, Navigo, salle de
+ *  sport…) — c'est là que se cachent les économies. */
+export function detectSubscriptions(transactions, categories, transferIds = new Set()) {
   const subSlugs = new Set([SUB_ROOT, ...LEGACY_SUB_SLUGS]);
   categories.forEach(c => {
     if (c.parent === SUB_ROOT || c.parent_slug === SUB_ROOT) subSlugs.add(c.id);
   });
+  const parentOf = new Map(categories.map(c => [c.id, c.parent || c.parent_slug || null]));
+  const rootOf = (id) => {
+    let cur = id;
+    for (let i = 0; i < 5 && parentOf.get(cur); i++) cur = parentOf.get(cur);
+    return cur;
+  };
 
   const cutoff = new Date();
   cutoff.setMonth(cutoff.getMonth() - 6);
@@ -53,17 +80,30 @@ export function detectSubscriptions(transactions, categories) {
   for (const t of transactions) {
     if (t.amount >= 0) continue;
     if ((t.date || '') < cutoffStr) continue;
-    if (!subSlugs.has(t.categoryId)) continue;
+    if (t.isTransferOverride === true || transferIds.has(t.id)) continue;
+    if (NEVER_SUBSCRIPTION_ROOTS.has(rootOf(t.categoryId))) continue;
     const key = normalizeMerchant(t.label);
-    if (!byMerchant.has(key)) byMerchant.set(key, { merchant: key, txs: [], categoryId: t.categoryId, total: 0 });
+    if (!byMerchant.has(key)) byMerchant.set(key, { merchant: key, txs: [], categoryId: t.categoryId, total: 0, tagged: false });
     const g = byMerchant.get(key);
     g.txs.push(t);
     g.total += Math.abs(t.amount);
+    if (subSlugs.has(t.categoryId)) { g.tagged = true; g.categoryId = t.categoryId; }
   }
 
   const results = [];
   byMerchant.forEach(g => {
     if (g.txs.length < 2) return;
+    if (!g.tagged) {
+      // Pas classé « Abonnements » : on exige une vraie récurrence mensuelle
+      // à montant stable (±10 %) et un montant d'abonnement.
+      const months = new Set(g.txs.map(t => String(t.date).slice(0, 7)));
+      const amounts = g.txs.map(t => Math.abs(t.amount || 0));
+      const avg = amounts.reduce((s, v) => s + v, 0) / amounts.length;
+      const stable = Math.max(...amounts) - Math.min(...amounts) <= 0.1 * avg;
+      if (months.size < RECURRING_MIN_MONTHS || !stable || avg > RECURRING_MAX_MONTHLY) return;
+      if (PURCHASE_CATEGORIES.has(g.categoryId) || PURCHASE_CATEGORIES.has(rootOf(g.categoryId))) return;
+      if (g.txs.length > months.size * 1.5) return; // plusieurs fois par mois : achats, pas abonnement
+    }
     const sorted = [...g.txs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const monthly = g.total / 6;
     // Hausse : dernier prélèvement > moyenne des précédents × 1.08
@@ -92,8 +132,8 @@ function writeCancelSet(set) {
 }
 
 // ─── Écran plein ────────────────────────────────────────────────────────────
-export function SubscriptionsView({ transactions = [], categories = [], fmt, onGoTransactions }) {
-  const subs = useMemo(() => detectSubscriptions(transactions, categories), [transactions, categories]);
+export function SubscriptionsView({ transactions = [], categories = [], transferIds, fmt, onGoTransactions }) {
+  const subs = useMemo(() => detectSubscriptions(transactions, categories, transferIds), [transactions, categories, transferIds]);
   const [cancelled, setCancelled] = useState(() => readCancelSet());
   const rootRef = usePageEnter();
   const listRef = useRef(null);

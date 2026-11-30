@@ -52,9 +52,16 @@ reconnecter ».
   même compte, le même jour et le même montant avec `source="gocardless"`.
   Cela évite les doublons à la reconnexion.
 
-Côté front : le callback `YotoriApp.jsx` lit `?code=&state=&error=` et les
-transmet à `api.banking.complete`. `formatBankName` doit renvoyer tel quel un
-nom sans `_`. Le libellé « GoCardless » apparaît dans 6 composants (`grep -ri gocardless src`).
+Côté front : **fait** (branche `feat/enable-banking`). Le callback lit
+`?code=&state=&error=&error_description=` (et toujours `?ref=` pour
+GoCardless), puis les transmet à `api.banking.complete(state, { code, error, errorDescription })`
+sous la forme `{state, code?, error?, error_description?}`. Un code n'est
+échangé qu'une fois, sans relance. Les autres changements :
+- `formatBankName` renvoie tel quel un nom sans `_` ;
+- les libellés « GoCardless » visibles par l'utilisateur sont neutralisés ;
+- `isBankSyncedSource()` accepte les sources `gocardless` et `enablebanking`.
+
+Il ne reste donc que `backend/app/routers/banking.py` à réécrire.
 
 ## Railway
 - `ENABLE_BANKING_APP_ID` = l'ID de l'application « WealthLy » (control panel)

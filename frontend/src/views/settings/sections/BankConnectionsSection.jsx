@@ -53,7 +53,7 @@ function syncFreshness(isoStr) {
 }
 
 const isRateLimitMessage = (message) => /(?:^|\s)429(?:\s|:)|temporair(?:e|ement).*d[ée]bord|quota.*(?:gocardless|banque)|limite de rafra[iî]chissement/i.test(String(message || ''));
-const RATE_LIMIT_COPY = 'GoCardless limite temporairement les mises à jour. Tes banques restent connectées et les dernières données sont conservées. Yotori Finance réessaiera plus tard.';
+const RATE_LIMIT_COPY = 'Votre banque limite temporairement les mises à jour. Vos banques restent connectées et les dernières données sont conservées. Yotori Finance réessaiera plus tard.';
 
 function retryDelayLabel(seconds) {
   if (!seconds || seconds <= 0) return null;

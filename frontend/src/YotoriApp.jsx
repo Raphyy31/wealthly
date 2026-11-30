@@ -857,10 +857,18 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       // Handle GoCardless callback: URL contains ?ref={requisition_reference}
       // after the bank consent. Legacy ?state=&code= still accepted in case
       // someone has an old half-completed redirect bookmarked.
+      // Enable Banking renvoie ?code=…&state=… (ou ?error=…&state=… si
+      // l'utilisateur annule chez sa banque) ; GoCardless renvoyait ?ref=….
+      // Les deux formats sont acceptés, le backend décide.
       const urlParams = new URLSearchParams(window.location.search);
       const refParam = urlParams.get('ref') || urlParams.get('state');
       if (refParam) {
-        setBankingPendingState({ state: refParam });
+        setBankingPendingState({
+          state: refParam,
+          code: urlParams.get('code') || null,
+          error: urlParams.get('error') || null,
+          errorDescription: urlParams.get('error_description') || null,
+        });
         // Clean up URL without reload
         window.history.replaceState({}, '', window.location.pathname);
       }
@@ -1037,11 +1045,23 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     setDuplicatePairs(pairs);
   }, [allWealthItems, accounts.length, assets.length, duplicatesDismissed]);
 
+  // Périmètre PATRIMOINE ≠ périmètre BUDGET. Le budget « Famille » ne lit
+  // que le compte joint (les dépenses communes) ; le patrimoine de la
+  // famille, lui, comprend TOUS ses comptes. Un membre possède les comptes
+  // dont il est titulaire, joint compris au prorata (memberShare).
+  // Avant (2026-11-30) : l'Accueil en vue Famille affichait 5 180 € de
+  // liquidités (le joint seul) contre 23 790 € sur Patrimoine.
+  const wealthAccounts = useMemo(
+    () => (activeMemberId === 'all'
+      ? accounts
+      : accounts.filter(a => (a.memberIds || []).includes(activeMemberId))),
+    [accounts, activeMemberId]
+  );
   const liquidWealth = useMemo(
-    () => visibleAccounts
+    () => wealthAccounts
       .filter(a => accountIncludeInNetWorth(a.role))
       .reduce((sum, a) => sum + (accountBalances[a.id] || 0) * memberShare(a), 0),
-    [visibleAccounts, accountBalances, memberShare]
+    [wealthAccounts, accountBalances, memberShare]
   );
   // Fix bug double-comptage PEA : les positions filles (parentAssetId set)
   // sont deja incluses dans la valorisation du parent (cf useWealthItems).
@@ -1084,6 +1104,10 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   // backend on every re-render — we only re-post if the month or the
   // computed totals changed materially.
   useEffect(() => {
+    // L'historique est celui du FOYER (une ligne par mois) : ne l'écrire que
+    // depuis la vue Famille. Avant, ouvrir la vue d'un membre écrasait le
+    // point du mois avec le seul patrimoine de ce membre.
+    if (activeMemberId !== 'all') return;
     if (!Number.isFinite(netWorth)) return;
     if (liquidWealth === 0 && assetsValue === 0 && liabilitiesValue === 0) return;
     const now = new Date();
@@ -1120,7 +1144,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       }).catch(() => {});
     }, 1500); // debounce — wait for any settling re-renders before posting
     return () => clearTimeout(handle);
-  }, [netWorth, liquidWealth, assetsValue, liabilitiesValue, visibleAssets, visibleLiabilities, memberShare, liabilityShare]);
+  }, [netWorth, liquidWealth, assetsValue, liabilitiesValue, visibleAssets, visibleLiabilities, memberShare, liabilityShare, activeMemberId]);
 
   const recurringData = useMemo(() => detectRecurring(visibleTransactions, recurringOverrides), [visibleTransactions, recurringOverrides]);
   const recurringIds = recurringData.recurringIds;
@@ -1152,12 +1176,21 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   // → La Redoute). Calculée sur TOUT le foyer, pas sur le périmètre affiché :
   // dans la vue Famille, un virement du compte joint vers un Revolut perso
   // reste ainsi explicable et ventilable par catégorie.
-  const lookThrough = useMemo(() => {
+  const householdTransfers = useMemo(() => {
     const auto = detectInternalTransfers(transactions, { accounts });
     const off = new Set(transactions.filter(t => t.isTransferOverride === false).map(t => t.id));
+    const ids = new Set();
+    transactions.forEach(t => {
+      if (t.isTransferOverride === true) ids.add(t.id);
+      else if (!off.has(t.id) && auto.has(t.id)) ids.add(t.id);
+    });
     const pairs = (auto.pairs || []).filter(p => !off.has(p.outTxId) && !off.has(p.inTxId));
-    return buildLookThrough({ transactions, accounts, pairs });
+    return { ids, pairs };
   }, [transactions, accounts]);
+  const lookThrough = useMemo(
+    () => buildLookThrough({ transactions, accounts, pairs: householdTransfers.pairs }),
+    [transactions, accounts, householdTransfers]
+  );
 
   // Étapes de configuration — source unique partagée par l'Accueil (« À faire
   // maintenant ») et Réglages → Vue d'ensemble. Calculées sur tout le foyer.
@@ -1457,11 +1490,15 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     currentMonth,
     netWorth,
     liquidWealth,
-    monthIncome: thisMonthStats.income,
+    // Ressources = revenus + financement (versements reçus par le compte
+    // commun). Avant, la vue Famille disait « aucun revenu ce mois-ci »
+    // alors que Budget affichait 3 400 € de financement.
+    monthIncome: thisMonthStats.resources ?? thisMonthStats.income,
     monthExpenses: thisMonthStats.expenses,
     monthSavings: thisMonthStats.savings,
     currency: baseCurrency || 'EUR',
-  }), [visibleTransactions, categories, currentMonth, netWorth, liquidWealth, thisMonthStats, baseCurrency]);
+    categoryMonthly,
+  }), [visibleTransactions, categories, currentMonth, netWorth, liquidWealth, thisMonthStats, baseCurrency, categoryMonthly]);
 
   // ============================================================================
   // ACTIONS — all hit the API
@@ -2334,7 +2371,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       try { setBankConnections(await api.banking.listConnections()); } catch { /* ignore */ }
 
       if (res.status === 'rate_limited') {
-        showToast('GoCardless limite temporairement les mises à jour. Tes banques restent connectées et Yotori Finance réessaiera automatiquement plus tard.', 'info');
+        showToast('Votre banque limite temporairement les mises à jour. Vos banques restent connectées et Yotori Finance réessaiera automatiquement plus tard.', 'info');
         return res;
       }
 
@@ -2383,9 +2420,13 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     let result = null;
     try {
       for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        result = await api.banking.complete(pending.state);
+        result = await api.banking.complete(pending.state, {
+          code: pending.code, error: pending.error, errorDescription: pending.errorDescription,
+        });
         if (result.status === 'authorized') break;
-        if (TERMINAL_ERR.has(result.session_status)) break;
+        if (result.status === 'error' || TERMINAL_ERR.has(result.session_status)) break;
+        // Un code d'autorisation ne s'échange qu'une fois : pas de relance.
+        if (pending.code || pending.error) break;
         // Toujours en attente côté banque → on patiente et on relance.
         if (attempt < MAX_ATTEMPTS - 1) {
           setSyncStage('connecting', 'Ta banque finalise l\'autorisation…', { current: attempt + 2, total: MAX_ATTEMPTS });
@@ -2402,7 +2443,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     setBankingPendingState(null);
 
     // Cas d'échec terminal explicite côté banque.
-    if (result && TERMINAL_ERR.has(result.session_status) && result.status !== 'authorized') {
+    if (result && (result.status === 'error' || TERMINAL_ERR.has(result.session_status)) && result.status !== 'authorized') {
       setSyncStatus(null);
       showToast('La banque a interrompu ou refusé l\'autorisation. Relance la connexion depuis Réglages → Comptes bancaires.', 'error');
       try { setBankConnections(await api.banking.listConnections()); } catch { /* ignore */ }
@@ -2452,8 +2493,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       setSyncStage('transactions', `${bankLabel} — récupération des opérations…`, { current: 1, total: 1 });
       const result = await api.banking.sync(connectionId);
       if (result.status === 'rate_limited') {
-        setSyncStage('waiting', 'Mise à jour mise en pause par GoCardless', { current: 1, total: 1, progress: 1 });
-        showToast('Tes banques restent connectées. GoCardless limite temporairement les mises à jour ; Yotori Finance réessaiera plus tard.', 'info');
+        setSyncStage('waiting', 'Mise à jour mise en pause par la banque', { current: 1, total: 1, progress: 1 });
+        showToast('Vos banques restent connectées. La banque limite temporairement les mises à jour ; Yotori Finance réessaiera plus tard.', 'info');
         setTimeout(() => setSyncStatus(null), 3500);
         return;
       }
@@ -2547,7 +2588,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
           const result = await api.banking.sync(conn.id);
           if (result.status === 'rate_limited') {
             rateLimited = true;
-            const limited = new Error('Mise à jour temporairement limitée par GoCardless');
+            const limited = new Error('Mise à jour temporairement limitée par la banque');
             limited.rateLimited = true;
             if (!firstError) firstError = limited;
             errors++;
@@ -2633,7 +2674,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     }
     if (silent) return { totalImported, errors, firstError };
     if (rateLimited) {
-      showToast('Tes banques restent connectées. GoCardless limite temporairement les mises à jour ; Yotori Finance réessaiera automatiquement plus tard.', 'info');
+      showToast('Vos banques restent connectées. La banque limite temporairement les mises à jour ; Yotori Finance réessaiera automatiquement plus tard.', 'info');
     } else if (errors > 0 && totalImported === 0) {
       // Détecte les erreurs 401/403 → consentement GoCardless expiré (90j max)
       const msg = (firstError?.detail || firstError?.message || '').toLowerCase();
@@ -3747,7 +3788,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             netWorth={netWorth} liquidWealth={liquidWealth} assetsValue={assetsValue} liabilitiesValue={liabilitiesValue}
             thisMonthStats={thisMonthStats} monthlyEvolution={monthlyEvolution}
             accounts={accounts}
-            visibleAccounts={visibleAccounts} accountBalances={accountBalances}
+            visibleAccounts={visibleAccounts} wealthAccounts={wealthAccounts} accountBalances={accountBalances}
             visibleAssets={visibleAssets} visibleAssetsAll={visibleAssetsAll} visibleLiabilities={visibleLiabilities}
             members={members} activeMemberId={activeMemberId}
             transactions={visibleTransactions} categories={categories} fmt={fmt}
@@ -3843,7 +3884,11 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
         )}
         {view === 'subscriptions' && (
           <SubscriptionsView
-            transactions={visibleTransactions} categories={categories} fmt={fmt}
+            /* Vue Famille = tout ce que paie le foyer (pas seulement le
+               compte joint) : un Netflix réglé sur un compte perso reste
+               un abonnement de la famille. */
+            transactions={activeMemberId === 'all' ? transactions : visibleTransactions} categories={categories} fmt={fmt}
+            transferIds={activeMemberId === 'all' ? householdTransfers.ids : transferIds}
             onGoTransactions={() => setView('transactions')}
           />
         )}
@@ -4279,7 +4324,7 @@ function AddAccountModal({ members = [], onSave, onClose, onImportCsv, onOpenBan
                   Connecter ma banque
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                  Synchronisation automatique via GoCardless (PSD2). Vos identifiants restent sur le site de votre banque.
+                  Synchronisation automatique par open banking (DSP2). Vos identifiants restent sur le site de votre banque.
                 </div>
               </div>
               <ChevronRight size={16} style={{ color: 'var(--text-tertiary)', flexShrink: 0 }}/>

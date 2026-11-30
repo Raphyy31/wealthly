@@ -71,8 +71,9 @@ export function BankReconnectModal({ connections, onClose }) {
 
       <div className="brm-body">
         <p className="brm-intro">
-          Pour votre sécurité, l'accès à vos comptes expire tous les 90 jours
-          (réglementation DSP2). Reconnectez-vous en un clic avant la coupure —
+          Pour votre sécurité, l'accès à vos comptes expire périodiquement
+          (90 à 180 jours selon la banque, réglementation DSP2). Reconnectez-vous
+          en un clic avant la coupure —
           <strong> vos données et votre historique sont conservés</strong>, la
           synchronisation reprend simplement là où elle s'était arrêtée.
         </p>

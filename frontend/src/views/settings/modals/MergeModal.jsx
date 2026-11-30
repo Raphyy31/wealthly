@@ -72,7 +72,7 @@ export function MergeModal({ accounts, sourceId, onConfirm, onClose }) {
                 </div>
               )}
               <div style={{ padding: '10px 12px', borderRadius: 8, background: 'var(--bg-sunk)', fontSize: 12, color: 'var(--ink-2)' }}>
-                Les transactions en double (même identifiant bancaire) seront supprimées. L'identifiant GoCardless sera transféré sur le compte gardé pour que les prochains syncs fonctionnent correctement.
+                Les transactions en double (même identifiant bancaire) seront supprimées. L'identifiant de synchronisation bancaire sera transféré sur le compte gardé pour que les prochains syncs fonctionnent correctement.
               </div>
             </div>
             <div className="modal-footer">

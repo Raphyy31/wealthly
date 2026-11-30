@@ -85,7 +85,7 @@ export function BankConnectModal({ onClose }) {
         <div className="bcm-body">
           <div className="bcm-secure">
             <ShieldCheck size={18}/>
-            <span>Connexion sécurisée via <strong>GoCardless</strong> (DSP2). Vos identifiants restent sur le site de votre banque — Yotori Finance ne les voit jamais.</span>
+            <span>Connexion sécurisée par open banking (<strong>DSP2</strong>). Vos identifiants restent sur le site de votre banque — Yotori Finance ne les voit jamais.</span>
           </div>
 
           <label className="bcm-field">

@@ -89,6 +89,11 @@ describe('formatBankName', () => {
     expect(formatBankName('SOME_TECHNICAL_ID', 'Ma Banque')).toBe('Ma Banque');
   });
 
+  test('garde tel quel un nom de banque Enable Banking (sans identifiant technique)', () => {
+    expect(formatBankName('BNP Paribas')).toBe('BNP Paribas');
+    expect(formatBankName('Crédit Agricole Toulouse 31')).toBe('Crédit Agricole Toulouse 31');
+  });
+
   test('nettoie les identifiants inconnus sans exposer leur BIC', () => {
     expect(formatBankName('BANQUE_EXEMPLE_ABCDEFGH')).toBe('Banque Exemple');
   });

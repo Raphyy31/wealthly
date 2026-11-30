@@ -248,7 +248,7 @@ export function SecuriteSection({ currentUser, bankConnections = [] }) {
         <div style={{ padding: '0 18px 18px', display: 'grid', gap: 10 }}>
           {[
             [Eye, 'Accès strictement en lecture seule', 'Yotori Finance ne peut ni initier un virement ni modifier ton compte bancaire.'],
-            [Lock, 'Identifiants bancaires non stockés', 'L’authentification se déroule sur le site de ta banque via GoCardless.'],
+            [Lock, 'Identifiants bancaires non stockés', 'L’authentification se déroule sur le site de votre banque (DSP2).'],
             [Database, 'Données séparées par foyer', 'Les comptes, opérations et règles restent isolés des autres utilisateurs.'],
             [Unplug, 'Accès révocable à tout moment', 'Tu peux supprimer une connexion bancaire depuis Comptes & synchronisation.'],
           ].map(([Icon, title, detail]) => (

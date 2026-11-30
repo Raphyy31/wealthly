@@ -31,7 +31,7 @@ import { ActionCenter } from '../components/ActionCenter.jsx';
 // Note: fmtAmount/formatDelta retirés du Dashboard avec la suppression
 // des multi-deltas 30j/3M/YTD (feedback user 2026-05-18 — perf % jugée
 // peu utile sur la vitrine). KPI strip réorienté patrimoine cash + immo.
-import { formatDate } from '../utils.js';
+import { formatDate, isBankSyncedSource } from '../utils.js';
 
 const PERIODS = [
   { id: '1m',  label: '1M',   months: 1 },
@@ -179,6 +179,7 @@ export function Dashboard({
   thisMonthStats, monthlyEvolution,
   accounts = [],
   visibleAccounts, accountBalances,
+  wealthAccounts = null,
   visibleAssets, visibleAssetsAll = visibleAssets, visibleLiabilities, liabilityShare,
   members, activeMemberId,
   transactions, categories, fmt, memberShare,
@@ -199,6 +200,15 @@ export function Dashboard({
   const hidden = useHideAmounts();
   const [period, setPeriod] = useState('6m');
   const [txFilter, setTxFilter] = useState('all'); // all | expense | income
+  // Résumé des 7 derniers jours (hors virements entre vos comptes) pour le
+  // lien « Derniers mouvements ».
+  const recentSummary = useMemo(() => {
+    const since = new Date();
+    since.setDate(since.getDate() - 7);
+    const sinceIso = since.toISOString().slice(0, 10);
+    const recent = (transactions || []).filter(tx => String(tx.date).slice(0, 10) >= sinceIso && !transferIds.has(tx.id));
+    return { count: recent.length, net: recent.reduce((s, tx) => s + (Number(tx.amount) || 0), 0) };
+  }, [transactions, transferIds]);
   const [hover, setHover] = useState(null); // chart hover point
   const [bilanOpen, setBilanOpen] = useState(false); // modale Bilan patrimonial complet
   const [syncing, setSyncing] = useState(false);
@@ -666,7 +676,7 @@ export function Dashboard({
             {userFirstName && <em className="dash-h1-em">{` ${userFirstName}`}</em>}
           </h1>
           <div className="dash-sub">
-            {t('dashboard.accountsConnected', { count: visibleAccounts?.length || 0 })}
+            {t('dashboard.accountsConnected', { count: (wealthAccounts || visibleAccounts)?.length || 0 })}
             {/* "X filtré(s) sur" retire 2026-05-21 (user feedback) — l'info ne
                 parlait a personne, on garde juste le nombre de comptes connectes. */}
           </div>
@@ -682,7 +692,8 @@ export function Dashboard({
               generateBilanHtmlReport({
                 netWorth, liquidWealth, assetsValue, liabilitiesValue,
                 thisMonthStats, monthlyEvolution, wealthHistory, budgets,
-                visibleAccounts, accountBalances, visibleAssets: visibleAssetsAll, visibleLiabilities,
+                // Bilan patrimonial : tous les comptes du périmètre patrimoine.
+                visibleAccounts: wealthAccounts || visibleAccounts, accountBalances, visibleAssets: visibleAssetsAll, visibleLiabilities,
                 members, activeMemberId,
                 recurringGroups, categoryAnalysis, categories,
                 memberShare, currentMonth,
@@ -871,7 +882,11 @@ export function Dashboard({
             <div>
               <span className="dash-eyebrow-label">Prévision de fin de mois</span>
               <strong className={`forecast-main num ${endBalance < 0 ? 'is-negative' : ''}`}>{hidden ? '···' : formatEUR(endBalance)}</strong>
-              <small>Solde estimé dans {cashflowProjection.daysLeft} jour{cashflowProjection.daysLeft > 1 ? 's' : ''}, à partir du rythme actuel.</small>
+              <small>
+                {cashflowProjection.daysLeft > 0
+                  ? `Solde estimé dans ${cashflowProjection.daysLeft} jour${cashflowProjection.daysLeft > 1 ? 's' : ''}, à partir du rythme actuel.`
+                  : 'Solde attendu ce soir, dernier jour du mois.'}
+              </small>
             </div>
             <div className="forecast-stats">
               <div><span>Charges récurrentes attendues</span><strong>{upcoming.length}</strong></div>
@@ -934,7 +949,7 @@ export function Dashboard({
                 <div className="cell-r"><Sparkline data={spark}/></div>
                 <div className="cell-r" style={{ color: 'var(--ink-3)', fontSize: 12 }}>{prettyType(a.type)}</div>
                 <div className="cell-r" style={{ color: a.lastSyncedAt ? 'var(--positive)' : 'var(--ink-3)', fontSize: 11.5 }}>
-                  {a.lastSyncedAt ? relTime(new Date(a.lastSyncedAt), t) : (a.source === 'gocardless' ? t('dashboard.syncPending') : '—')}
+                  {a.lastSyncedAt ? relTime(new Date(a.lastSyncedAt), t) : (isBankSyncedSource(a.source) ? t('dashboard.syncPending') : '—')}
                 </div>
                 <div className="cell-r"><span className="ds-icon-btn" style={{ width: 26, height: 26 }} onClick={(e) => e.stopPropagation()}><MoreHorizontal size={14}/></span></div>
               </button>
@@ -1156,7 +1171,13 @@ export function Dashboard({
       <button type="button" className="dash-tx-link" data-dash-reveal onClick={() => setView?.('transactions')}>
         <span className="dash-tx-link-main">
           <span className="dash-eyebrow-label">{t('dashboard.recent')}</span>
-          <span className="dash-tx-link-sub">{t('dashboard.recentMeta')}</span>
+          <span className="dash-tx-link-sub">
+            {/* Le lien annonçait « 7 derniers jours » sans rien montrer :
+                il dit maintenant ce qu'il y a derrière. */}
+            {recentSummary.count > 0
+              ? `${recentSummary.count} opération${recentSummary.count > 1 ? 's' : ''} ces 7 derniers jours · ${hidden ? '···' : formatEUR(recentSummary.net)}`
+              : 'Aucune opération ces 7 derniers jours'}
+          </span>
         </span>
         <span className="dash-tx-link-cta">Voir les transactions →</span>
       </button>
@@ -1165,7 +1186,7 @@ export function Dashboard({
       <BilanModal
         open={bilanOpen}
         onClose={() => setBilanOpen(false)}
-        visibleAccounts={visibleAccounts}
+        visibleAccounts={wealthAccounts || visibleAccounts}
         accountBalances={accountBalances}
         visibleAssets={visibleAssets}
         visibleLiabilities={visibleLiabilities}

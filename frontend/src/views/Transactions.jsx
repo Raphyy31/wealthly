@@ -9,7 +9,7 @@ import { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Search, ArrowUpDown, Repeat, Trash2, Filter, X, RotateCcw, Sparkles, Plus, Download, ArrowLeftRight, PiggyBank, CreditCard, Inbox, FilterX, Copy, CircleHelp, CheckCircle2 } from 'lucide-react';
-import { formatDate, getTransferType, getTransferDestAccountId, buildTransferDestTag, ACCOUNT_ROLES } from '../utils.js';
+import { formatDate, getTransferType, getTransferDestAccountId, buildTransferDestTag, ACCOUNT_ROLES, isBankSyncedSource } from '../utils.js';
 import { gsap } from '../utils/gsapSetup.js';
 import { AnimatedNumber } from '../components/AnimatedNumber.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
@@ -1639,7 +1639,7 @@ function TransferDestPopover({ tx, anchorRect, accounts, fmt, onClose, onMark, o
     other: eligible.filter(a => a.role && !['epargne','investissement','depenses','principal'].includes(a.role)),
   };
 
-  const isManualAccount = (acc) => acc?.source !== 'gocardless' && !acc?.externalId;
+  const isManualAccount = (acc) => !isBankSyncedSource(acc?.source) && !acc?.externalId;
 
   const renderAccount = (acc, hint) => (
     <button

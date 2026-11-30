@@ -19,6 +19,7 @@ import { ResponsiveModal } from '../components/ui/ResponsiveModal.jsx';
 import { AnimatedNumber } from '../components/AnimatedNumber.jsx';
 import { AiPlannerChat } from '../components/AiPlannerChat.jsx';
 import { usePageEnter } from '../hooks/usePageEnter.js';
+import { accountDisplayName } from '../utils.js';
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' &&
@@ -289,7 +290,7 @@ export function Projection({
                 onClick={() => toggleAccount(a.id)}
                 title={`${a.name}${a.bank ? ' · ' + a.bank : ''} — ${on ? 'inclus' : 'exclu'} de la projection`}
               >
-                {a.name}
+                {accountDisplayName(a, liquidAccounts)}
               </button>
             );
           })}
@@ -401,7 +402,7 @@ export function Projection({
                   <div className="projection-event-info">
                     <div className="projection-event-label">{ev.label}</div>
                     <div className="projection-event-meta">
-                      {fmtDate(ev.date)}{acc ? ` · ${acc.name}` : ''}
+                      {fmtDate(ev.date)}{acc ? ` · ${accountDisplayName(acc, accounts)}` : ''}
                     </div>
                   </div>
                   <div className={`projection-event-amount ${ev.direction === 'in' ? 'positive' : 'negative'}`}>
@@ -514,7 +515,7 @@ function PlannedEventEditor({ event, accounts, onClose, onSave }) {
           <label><span>Compte (optionnel)</span>
             <select value={form.account_id} onChange={e => set('account_id', e.target.value)}>
               <option value="">Tous (pool liquide)</option>
-              {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {accounts.map(a => <option key={a.id} value={a.id}>{accountDisplayName(a, accounts)}</option>)}
             </select>
           </label>
         </div>

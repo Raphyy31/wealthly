@@ -54,7 +54,7 @@ export function LegalModal({ section = 'cgu', onClose }) {
               <li>Adresse email et mot de passe (haché bcrypt, jamais stocké en clair)</li>
               <li>Noms des membres du foyer</li>
               <li>Comptes, transactions, actifs, passifs et budgets que vous renseignez</li>
-              <li>Éventuellement, données synchronisées depuis votre banque via GoCardless si vous activez cette fonctionnalité</li>
+              <li>Éventuellement, données synchronisées depuis votre banque via un prestataire DSP2 agréé si vous activez cette fonctionnalité</li>
             </ul>
             <p>Aucune donnée de navigation, cookie publicitaire ou tracker tiers n'est collecté.</p>
 
