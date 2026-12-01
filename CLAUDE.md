@@ -9,6 +9,17 @@ Notes for Claude (and any future AI tooling) picking the project back up.
 
 ---
 
+## Session 2026-12-01 — bascule bancaire GoCardless → Enable Banking
+
+`backend/app/routers/banking.py` réécrit sur Enable Banking (mêmes routes, mêmes réponses pour le front). Détail complet + checklist Railway : **`docs/ENABLE_BANKING_MIGRATION.md`**.
+- Client `_eb` (JWT RS256 de `services/enablebanking.py`, 3 essais sur erreurs transitoires, `SessionGone` / `WrongPeriod`). **Jamais de 401 renvoyé au front** (api.js déconnecterait l'utilisateur).
+- Synchro : en-têtes PSU quand l'utilisateur est présent (lève le quota DSP2 ~4/jour), pagination `continuation_key`, opérations `PDNG` ignorées, repli 89 j si la banque refuse la période.
+- Connexions GoCardless : listées « à reconnecter » ; la reconnexion retrouve la banque par BIC/nom, rattache comptes (IBAN) et opérations (même jour + montant) sans doublon.
+- Tests : `tests/test_banking_connect.py` + `tests/test_banking_sync.py` (API mockée + vrai client sur transport simulé).
+- **À faire sur Railway** : `ENABLE_BANKING_APP_ID` + `ENABLE_BANKING_PRIVATE_KEY_B64`, puis vérifier le log `[enablebanking] configured`.
+
+---
+
 ## Session 2026-06-28 — Raphyy31 + Claude (Sonnet 4.6 → Opus 4.7) — charte Forêt + landing immersive + fix login 500
 
 **Tout sur `main` + `claude/wealthly-project-u3527b`, déployé.** Bascule charte « Forêt », tentative Google OAuth abandonnée (cause du 500 login), refonte landing/film, sidebar icon-rail.

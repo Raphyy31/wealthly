@@ -705,7 +705,7 @@ auth.changePassword = (currentPassword, newPassword) =>
   post('/auth/change-password', { current_password: currentPassword, new_password: newPassword });
 
 // ============================================================================
-// GoCardless Bank Account Data — open banking sync
+// Enable Banking — open banking DSP2 (connexion + synchro bancaire)
 // ============================================================================
 // Demo seed pour banking.* — alimenté depuis demoData via getDemoData() ;
 // dupliqué ici car api.js ne doit pas importer demoData.js (cycle).
@@ -717,7 +717,7 @@ const DEMO_BANK_CONNECTIONS = () => {
   return [];
 };
 
-// Un 429 GoCardless concerne le budget de l'intégration, pas la connexion
+// Un 429 bancaire concerne le budget de l'intégration, pas la connexion
 // bancaire de l'utilisateur. Mémoriser un court cooldown dans le navigateur
 // évite que les différents boutons/auto-sync relancent aussitôt une rafale.
 const BANK_SYNC_COOLDOWN_KEY = 'wealthly:bank_sync_cooldown_until';
@@ -747,19 +747,19 @@ export const banking = {
   /** Délai restant avant qu'une nouvelle lecture bancaire soit autorisée. */
   getSyncCooldownSeconds: () => Math.max(0, Math.ceil((getBankSyncCooldown() - Date.now()) / 1000)),
 
-  /** List available banks in a country (default FR). Returns institutions
-   *  with their GoCardless id (used as bank_name in /connect). */
+  /** Banques disponibles dans un pays (FR par défaut). `id` = nom de la
+   *  banque chez Enable Banking, renvoyé tel quel à /connect. */
   listBanks: (country = 'FR') => isDemo() ? Promise.resolve([]) : get(`/banking/banks?country=${country}`, { affectsBackendHealth: false }),
 
   /** Initiate connection → returns {redirect_url, connection_id, state}.
    *  The user is then sent to redirect_url to consent at their bank.
-   *  Timeout étendu : 2-3 appels GoCardless séquentiels côté backend +
+   *  Timeout étendu : 1-2 appels Enable Banking séquentiels côté backend +
    *  cold start Railway → les 15 s par défaut coupaient AVANT la réponse
    *  (l'user croyait que « rien ne se passe » et recliquait → duplicats). */
   connect: (bankName, bankCountry = 'FR') =>
     post('/banking/connect', { bank_name: bankName, bank_country: bankCountry }, { timeoutMs: 40000, affectsBackendHealth: false }),
 
-  /** Complete after the bank redirects back with ?ref={state}. */
+  /** Finalise après le retour de la banque (?code=&state= ou ?error=&state=). */
   complete: (state, { code = null, error = null, errorDescription = null } = {}) => post('/banking/complete', {
     state,
     ...(code ? { code } : {}),
@@ -777,19 +777,19 @@ export const banking = {
    *  crédible (badge "à l'instant", pas d'erreur visible). */
   sync: syncBankingConnection,
 
-  /** Re-poll requisition status to update accounts list */
+  /** Relit la session bancaire pour mettre à jour la liste des comptes */
   refreshConnection: (id) => post(`/banking/refresh/${id}`, null, { timeoutMs: 40000, affectsBackendHealth: false }),
 
   /** List all connections. En démo : lit la liste seedée par YotoriApp
    *  (mis en cache dans localStorage lors du reloadAll démo). */
   listConnections: () => isDemo() ? Promise.resolve(DEMO_BANK_CONNECTIONS()) : get('/banking/connections'),
 
-  /** Delete a connection (also revokes the GoCardless requisition) */
+  /** Supprime une connexion (et ferme la session Enable Banking) */
   deleteConnection: (id) => del(`/banking/connections/${id}`),
 
-  /** Diagnostic santé d'une connexion (ping GoCardless en temps réel) */
+  /** Diagnostic santé d'une connexion (statut de la session bancaire en temps réel) */
   diagnose: (id) => isDemo()
-    ? Promise.resolve({ connection_id: id, verdict: 'ok', issues: [], recommendation: null, local_status: 'authorized', gocardless_status: 'LN', last_sync_age_hours: 2 })
+    ? Promise.resolve({ connection_id: id, verdict: 'ok', issues: [], recommendation: null, local_status: 'authorized', provider_status: 'AUTHORIZED', last_sync_age_hours: 2 })
     : get(`/banking/connections/${id}/diagnose`, { affectsBackendHealth: false }),
 };
 

@@ -1,16 +1,17 @@
 /**
  * BankReconnectModal — reconnexion proactive DSP2 (charte « Forêt »)
  *
- * Le consentement GoCardless expire au bout de 90 jours (loi DSP2). Passé ce
+ * Le consentement bancaire expire (90 à 180 jours selon la banque, loi DSP2). Passé ce
  * délai la banque coupe l'accès et la synchro s'arrête silencieusement. Plutôt
  * que de laisser l'utilisateur découvrir des soldes figés puis refaire toute la
  * manip (pays → banque → consentement), on le prévient QUELQUES JOURS AVANT et
  * on relance la connexion de la MÊME banque en un clic : il n'a plus qu'à se
  * ré-authentifier chez elle (le SCA reste obligatoire — c'est la loi).
  *
- * `api.banking.reconnect(id)` crée une nouvelle requisition sur la même banque
+ * `api.banking.reconnect(id)` crée une nouvelle autorisation sur la même banque
  * et renvoie l'URL de redirection. Au retour, /complete recolle les comptes par
- * IBAN et supprime l'ancienne ligne → aucun doublon.
+ * IBAN et supprime l'ancienne ligne → aucun doublon. Les connexions GoCardless
+ * (avant 2026-12) passent aussi par ici pour migrer vers Enable Banking.
  */
 import { useState } from 'react';
 import { X, RefreshCw, ShieldCheck, AlertCircle, Loader2, Landmark } from 'lucide-react';

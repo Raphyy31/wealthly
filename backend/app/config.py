@@ -155,9 +155,9 @@ class Settings:
     # Durée de consentement demandée (plafonnée par la banque : maximum_consent_validity).
     ENABLE_BANKING_CONSENT_DAYS: int = int(os.getenv("ENABLE_BANKING_CONSENT_DAYS", "180"))
 
-    # GoCardless Bank Account Data — fournisseur ACTUEL du router banking.py
-    # tant que la bascule Enable Banking n'est pas faite (voir
-    # docs/ENABLE_BANKING_MIGRATION.md).
+    # GoCardless Bank Account Data — ANCIEN fournisseur, plus utilisé par le
+    # router banking.py depuis la bascule Enable Banking (2026-12). Gardé pour
+    # ne pas casser un déploiement qui aurait encore ces variables.
     GOCARDLESS_SECRET_ID: str = os.getenv("GOCARDLESS_SECRET_ID", "")
     GOCARDLESS_SECRET_KEY: str = os.getenv("GOCARDLESS_SECRET_KEY", "")
     GOCARDLESS_REDIRECT_URI: str = os.getenv(

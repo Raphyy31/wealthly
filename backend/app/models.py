@@ -539,17 +539,18 @@ class Goal(Base):
 
 
 class BankConnection(Base):
-    """A GoCardless Bank Account Data connection for automatic tx sync."""
+    """Connexion bancaire Enable Banking (open banking DSP2) pour la synchro
+    automatique. Les lignes créées avant 2026-12 viennent de GoCardless."""
     __tablename__ = "bank_connections"
 
     id = Column(String, primary_key=True, default=_uuid)
     household_id = Column(String, ForeignKey("households.id", ondelete="CASCADE"), nullable=False, index=True)
-    session_id = Column(String, nullable=True)           # GoCardless requisition_id
-    bank_name = Column(String, nullable=False)           # GoCardless institution_id
+    session_id = Column(String, nullable=True)           # Enable Banking session_id (GoCardless : requisition_id)
+    bank_name = Column(String, nullable=False)           # nom de l'ASPSP (GoCardless : institution_id)
     bank_country = Column(String, default="FR")
     status = Column(String, default="pending")           # pending | authorized | error
-    state = Column(String, nullable=True)                # CSRF / ?ref= reference
-    accounts_data = Column(JSON, nullable=True)          # enriched GoCardless accounts list
+    state = Column(String, nullable=True)                # référence ?state= du retour banque
+    accounts_data = Column(JSON, nullable=True)          # comptes liés (provider, uid, iban, validité…)
     error_message = Column(Text, nullable=True)
     last_synced_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

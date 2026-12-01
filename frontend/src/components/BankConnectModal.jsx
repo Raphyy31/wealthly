@@ -1,11 +1,11 @@
 /**
- * BankConnectModal — GoCardless Bank Account Data flow (open banking, DSP2)
+ * BankConnectModal — connexion Enable Banking (open banking, DSP2)
  *
  * 1. User picks a country
  * 2. Component fetches the list of banks from /banking/banks (with logos)
  * 3. User picks a bank → POST /banking/connect → redirected to bank login
- * 4. After bank consent, the app URL gets ?ref={state} and YotoriApp
- *    detects it + polls /banking/complete to finalise.
+ * 4. After bank consent, the app URL gets ?code=&state= and YotoriApp
+ *    detects it + calls /banking/complete to finalise.
  *
  * Design « Forêt » — pas d'emoji structurel, logos de banque, états clairs.
  */
