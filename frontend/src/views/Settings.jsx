@@ -8,7 +8,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { isJointAccount } from '../utils.js';
 import { buildSetupSteps, setupProgress } from '../setupChecklist.js';
-import { User, Users, Wallet, Shield, Sparkles, Globe, Database, Wand2, ArrowLeftRight, Tag, Store, Settings2, CheckCircle2, Circle, ChevronRight, Landmark, BrainCircuit, KeyRound, AlertTriangle } from 'lucide-react';
+import { User, Users, Wallet, Shield, Sparkles, Globe, Database, Wand2, ArrowLeftRight, Tag, Store, Settings2, CheckCircle2, Circle, ChevronRight, ChevronLeft, Landmark, BrainCircuit, KeyRound, AlertTriangle, LogOut } from 'lucide-react';
 import { gsap } from '../utils/gsapSetup.js';
 import { usePageEnter } from '../hooks/usePageEnter.js';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +50,7 @@ function readHashSection() {
   return null;
 }
 
-export function SettingsView({ members, accounts, accountBalances, saveMember, deleteMember, deleteAccount, updateAccount, mergeAccounts, transactions = [], transferIds, updateTags, setTransferOverride, exportData, importData, resetAllData, categories = [], reloadCategories, onCategoryCreated, onCategoryUpdated, onCategoryDeleted, showToast, fmt, baseCurrency = 'EUR', setBaseCurrency, rates, ratesDate, currentUser, onImport, recategorizeUncategorized, recategorizeTransfers, bankConnections = [], initialFocus, onConsumeInitialFocus }) {
+export function SettingsView({ members, accounts, accountBalances, saveMember, deleteMember, deleteAccount, updateAccount, mergeAccounts, transactions = [], transferIds, updateTags, setTransferOverride, exportData, importData, resetAllData, categories = [], reloadCategories, onCategoryCreated, onCategoryUpdated, onCategoryDeleted, showToast, fmt, baseCurrency = 'EUR', setBaseCurrency, rates, ratesDate, currentUser, onImport, recategorizeUncategorized, recategorizeTransfers, bankConnections = [], initialFocus, onConsumeInitialFocus, onLogout, onOpenAdmin }) {
   const { t } = useTranslation();
   const [editingMember, setEditingMember] = useState(null);
   const [activeSection, setActiveSection] = useState(() => readHashSection() || 'overview');
@@ -91,40 +91,35 @@ export function SettingsView({ members, accounts, accountBalances, saveMember, d
 
   return (
     <div className="settings-view" ref={rootRef}>
-      <div className="subview-header" data-reveal>
-        <div>
-          <h1>Vos <em>{t('settings.title').toLowerCase()}.</em></h1>
-          <p>{t('settings.subtitle')}</p>
+      {activeSection === 'overview' ? (
+        <div className="subview-header" data-reveal>
+          <div>
+            <h1>Votre <em>profil.</em></h1>
+            <p>Tous vos réglages, au même endroit.</p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="profile-subhead" data-reveal>
+          <button type="button" className="profile-back" onClick={() => goTo('overview')}>
+            <ChevronLeft size={15}/> Profil
+          </button>
+        </div>
+      )}
 
-      <div className="settings-layout" data-reveal>
-        <nav className="settings-rail" aria-label={t('settings.sections.aria')}>
-          {SETTINGS_GROUPS.map(group => (
-            <div className="settings-rail-group" key={group}>
-              <span className="settings-rail-group-label">{group}</span>
-              {SETTINGS_SECTIONS.filter(s => s.group === group).map(s => {
-                const Icon = s.icon;
-                return (
-                  <button key={s.id} type="button" className={`settings-rail-item${activeSection === s.id ? ' active' : ''}`} onClick={() => goTo(s.id)}>
-                    <Icon size={15}/> <span>{s.label || t(s.labelKey)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-
+      <div className="settings-layout settings-layout--single" data-reveal>
         <div className="settings-content">
           {activeSection === 'overview' && (
-            <SettingsOverview
+            <ProfileHome
               currentUser={currentUser}
               members={members}
               accounts={accounts}
               bankConnections={bankConnections}
               categories={categories}
               transactions={transactions}
+              baseCurrency={baseCurrency}
               goTo={goTo}
+              onLogout={onLogout}
+              onOpenAdmin={onOpenAdmin}
             />
           )}
           {activeSection === 'profil' && (
@@ -210,61 +205,133 @@ export function SettingsView({ members, accounts, accountBalances, saveMember, d
   );
 }
 
-function SettingsOverview({ currentUser, members = [], accounts = [], bankConnections = [], categories = [], transactions = [], goTo }) {
+// ─── Profil : tous les réglages dans une seule liste (modèle Revolut) ────
+// Une ligne = une section, avec son état en clair ; la checklist de
+// configuration reste en tête tant qu'elle n'est pas terminée.
+function ProfileHome({ currentUser, members = [], accounts = [], bankConnections = [], categories = [], transactions = [], baseCurrency = 'EUR', goTo, onLogout, onOpenAdmin }) {
   const jointCount = accounts.filter(isJointAccount).length;
   const connectedCount = bankConnections.filter(c => c.status === 'authorized').length;
-  const bankIssues = bankConnections.filter(c => ['error', 'expired', 'suspended', 'pending'].includes(c.status)).length;
+  const bankIssues = bankConnections.filter(c => ['error', 'expired', 'suspended'].includes(c.status)).length;
   const uncategorized = transactions.filter(tx => !tx.categoryId).length;
-  // Même liste que le bloc « À faire maintenant » de l'Accueil (setupChecklist.js).
+  // Même liste que « À faire maintenant » sur l'Accueil (setupChecklist.js).
   const checks = useMemo(
     () => buildSetupSteps({ currentUser, members, accounts, bankConnections, transactions }),
     [currentUser, members, accounts, bankConnections, transactions],
   );
   const { done: doneCount, percent: score } = setupProgress(checks);
-  const cards = [
-    { section: 'foyer', Icon: Users, label: 'Foyer', value: `${members.length} membre${members.length > 1 ? 's' : ''}`, detail: jointCount ? `${jointCount} compte commun` : 'Compte commun à vérifier' },
-    { section: 'comptes', Icon: Landmark, label: 'Comptes & banques', value: `${accounts.length} compte${accounts.length > 1 ? 's' : ''}`, detail: bankIssues ? `${bankIssues} connexion à vérifier` : `${connectedCount} connexion${connectedCount > 1 ? 's' : ''} active${connectedCount > 1 ? 's' : ''}` },
-    { section: 'regles', Icon: BrainCircuit, label: 'Automatisation', value: `${categories.length} catégories`, detail: uncategorized ? `${uncategorized} opération${uncategorized > 1 ? 's' : ''} à classer` : 'Transactions bien rangées' },
-    { section: 'securite', Icon: KeyRound, label: 'Protection', value: currentUser?.totp_enabled ? '2FA activée' : '2FA à activer', detail: currentUser?.totp_enabled ? 'Compte renforcé' : 'Recommandé pour vos données financières' },
+  const plural = (n, one, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+  const groups = [
+    {
+      title: 'Mon foyer',
+      rows: [
+        {
+          section: 'foyer', Icon: Users, label: 'Foyer et membres',
+          detail: `${plural(members.length, 'membre')}${jointCount ? ` · ${plural(jointCount, 'compte commun', 'comptes communs')}` : ''}`,
+        },
+        {
+          section: 'comptes', Icon: Landmark, label: 'Banques et comptes',
+          detail: `${plural(accounts.length, 'compte')} · ${bankIssues
+            ? `${plural(bankIssues, 'connexion')} à renouveler`
+            : plural(connectedCount, 'banque connectée', 'banques connectées')}`,
+          alert: bankIssues > 0,
+        },
+      ],
+    },
+    {
+      title: 'Mes finances',
+      rows: [
+        {
+          section: 'regles', Icon: BrainCircuit, label: 'Catégories et règles',
+          detail: uncategorized ? `${plural(uncategorized, 'opération')} à classer` : `${categories.length} catégories · classement automatique`,
+          alert: uncategorized > 0,
+        },
+      ],
+    },
+    {
+      title: 'Préférences',
+      rows: [
+        { section: 'profil', Icon: User, label: 'Identité et rapport mensuel', detail: currentUser?.email || '' },
+        { section: 'devises', Icon: Globe, label: 'Devises et langue', detail: `Devise d’affichage : ${baseCurrency}` },
+      ],
+    },
+    {
+      title: 'Sécurité et données',
+      rows: [
+        {
+          section: 'securite', Icon: Shield, label: 'Sécurité',
+          detail: currentUser?.totp_enabled ? 'Double authentification activée' : 'Double authentification à activer',
+          alert: !currentUser?.totp_enabled,
+        },
+        { section: 'donnees', Icon: Database, label: 'Données', detail: 'Export, import, remise à zéro' },
+      ],
+    },
   ];
 
   return (
-    <section className="settings-panel settings-overview">
-      <header>
-        <h2>Réglages <em>en un coup d’œil.</em></h2>
-        <p className="settings-panel-intro">Commencez par ce qui demande votre attention. Les options techniques restent accessibles dans les sections dédiées.</p>
-      </header>
-
-      <div className="settings-health-card">
-        <div className="settings-health-score" style={{ '--score': `${score}%` }}><strong>{score}%</strong><span>configuré</span></div>
-        <div className="settings-health-body">
-          <div className="settings-health-title"><span>Configuration de Yotori Finance</span><small>{doneCount}/{checks.length} étapes terminées</small></div>
-          <div className="settings-checklist">
-            {checks.map(item => (
-              <button key={item.id} type="button" className={item.done ? 'is-done' : ''} onClick={() => goTo(item.section)} title={item.detail}>
-                {item.done ? <CheckCircle2 size={15}/> : <Circle size={15}/>}<span>{item.label}</span>{!item.done && <ChevronRight size={13}/>}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {(bankIssues > 0 || uncategorized > 0 || !currentUser?.totp_enabled) && (
-        <div className="settings-attention">
-          <AlertTriangle size={16}/>
-          <div><strong>À faire en priorité</strong><span>{bankIssues > 0 ? 'Une connexion bancaire demande votre attention.' : uncategorized > 0 ? `${uncategorized} transactions restent à classer.` : 'Activez la double authentification pour protéger le compte.'}</span></div>
-          <button className="ds-btn" onClick={() => goTo(bankIssues > 0 ? 'comptes' : uncategorized > 0 ? 'regles' : 'securite')}>Ouvrir</button>
+    <section className="profile-home">
+      {currentUser && (
+        <div className="profile-identity">
+          <span className="profile-avatar">{(currentUser.full_name || currentUser.email || '?')[0].toUpperCase()}</span>
+          <span className="profile-identity-copy">
+            <strong>{currentUser.full_name || currentUser.email?.split('@')[0]}</strong>
+            <small>{currentUser.email}</small>
+          </span>
         </div>
       )}
 
-      <div className="settings-overview-grid">
-        {cards.map(({ section, Icon, label, value, detail }) => (
-          <button key={section} type="button" className="settings-overview-card" onClick={() => goTo(section)}>
-            <span className="settings-overview-icon"><Icon size={18}/></span>
-            <span className="settings-overview-copy"><small>{label}</small><strong>{value}</strong><em>{detail}</em></span>
-            <ChevronRight size={15} className="settings-overview-arrow"/>
-          </button>
-        ))}
+      {score < 100 && (
+        <div className="settings-health-card">
+          <div className="settings-health-score" style={{ '--score': `${score}%` }}><strong>{score}%</strong><span>configuré</span></div>
+          <div className="settings-health-body">
+            <div className="settings-health-title"><span>Terminez votre configuration</span><small>{doneCount}/{checks.length} étapes</small></div>
+            <div className="settings-checklist">
+              {checks.map(item => (
+                <button key={item.id} type="button" className={item.done ? 'is-done' : ''} onClick={() => goTo(item.section)} title={item.detail}>
+                  {item.done ? <CheckCircle2 size={15}/> : <Circle size={15}/>}<span>{item.label}</span>{!item.done && <ChevronRight size={13}/>}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {groups.map(group => (
+        <div className="profile-group" key={group.title}>
+          <h3>{group.title}</h3>
+          <ul>
+            {group.rows.map(({ section, Icon, label, detail, alert }) => (
+              <li key={section}>
+                <button type="button" className="profile-row" onClick={() => goTo(section)}>
+                  <span className="profile-row-icon"><Icon size={17}/></span>
+                  <span className="profile-row-copy"><strong>{label}</strong><small className={alert ? 'is-alert' : ''}>{detail}</small></span>
+                  <ChevronRight size={15} className="profile-row-chev"/>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+
+      <div className="profile-group">
+        <ul>
+          {currentUser?.is_admin && onOpenAdmin && (
+            <li>
+              <button type="button" className="profile-row" onClick={onOpenAdmin}>
+                <span className="profile-row-icon"><KeyRound size={17}/></span>
+                <span className="profile-row-copy"><strong>Administration</strong><small>Utilisateurs et foyers</small></span>
+                <ChevronRight size={15} className="profile-row-chev"/>
+              </button>
+            </li>
+          )}
+          {onLogout && (
+            <li>
+              <button type="button" className="profile-row profile-row--danger" onClick={onLogout}>
+                <span className="profile-row-icon"><LogOut size={17}/></span>
+                <span className="profile-row-copy"><strong>Se déconnecter</strong></span>
+              </button>
+            </li>
+          )}
+        </ul>
       </div>
     </section>
   );

@@ -28,6 +28,7 @@ import { BankMark } from '../components/ui/BankMark.jsx';
 import { Sparkline } from '../components/ui/Sparkline.jsx';
 import { BilanModal } from '../components/BilanModal.jsx';
 import { ActionCenter } from '../components/ActionCenter.jsx';
+import { AccountsStrip, MonthAtAGlance, RecentMoves } from './dashboard/HomeBlocks.jsx';
 // Note: fmtAmount/formatDelta retirés du Dashboard avec la suppression
 // des multi-deltas 30j/3M/YTD (feedback user 2026-05-18 — perf % jugée
 // peu utile sur la vitrine). KPI strip réorienté patrimoine cash + immo.
@@ -194,6 +195,7 @@ export function Dashboard({
   bankConnections = [], coachPanel = null,
   onReviewTransactions, onOpenBankSettings,
   setupSteps = [], onOpenSetup,
+  categoryMonthly = {}, recentTransactions = null, recentTransferIds = null,
 }) {
   const { t } = useTranslation();
   const formatEUR = useFormatEUR();
@@ -856,9 +858,20 @@ export function Dashboard({
         />
       </section>
 
+      {/* Vos comptes, d'un coup d'œil (cartes horizontales). */}
+      <AccountsStrip
+        accounts={wealthAccounts || visibleAccounts || []}
+        accountBalances={accountBalances || {}}
+        formatEUR={formatEUR}
+        hidden={hidden}
+        onAccountClick={onAccountClick}
+        onAddAccount={onAddAccount}
+      />
+
       <ActionCenter
-        transactions={transactions}
-        transferIds={transferIds}
+        /* Même périmètre qu'Opérations : en vue Famille, tout le foyer. */
+        transactions={recentTransactions || transactions}
+        transferIds={recentTransferIds || transferIds}
         bankConnections={bankConnections}
         budgets={budgets}
         categoryAnalysis={categoryAnalysis}
@@ -869,46 +882,30 @@ export function Dashboard({
         onSetup={onOpenSetup}
       />
 
-      {cashflowProjection && (() => {
-        const cashNow = (visibleAccounts || []).reduce((sum, account) => sum + (accountBalances?.[account.id] || 0), 0);
-        const actualNet = (thisMonthStats?.resources ?? thisMonthStats?.income ?? 0) - (thisMonthStats?.expenses || 0);
-        const remainingNet = (cashflowProjection.projectedNet || 0) - actualNet;
-        const endBalance = cashNow + remainingNet;
-        const today = new Date().getDate();
-        const upcoming = (recurringGroups || []).filter(group => group.avgDay > today);
-        const upcomingAmount = upcoming.reduce((sum, group) => sum + Math.abs(group.avgAmount || 0), 0);
-        return (
-          <section className="forecast-card" data-dash-reveal>
-            <div>
-              <span className="dash-eyebrow-label">Prévision de fin de mois</span>
-              <strong className={`forecast-main num ${endBalance < 0 ? 'is-negative' : ''}`}>{hidden ? '···' : formatEUR(endBalance)}</strong>
-              <small>
-                {cashflowProjection.daysLeft > 0
-                  ? `Solde estimé dans ${cashflowProjection.daysLeft} jour${cashflowProjection.daysLeft > 1 ? 's' : ''}, à partir du rythme actuel.`
-                  : 'Solde attendu ce soir, dernier jour du mois.'}
-              </small>
-            </div>
-            <div className="forecast-stats">
-              <div><span>Charges récurrentes attendues</span><strong>{upcoming.length}</strong></div>
-              <div><span>Montant restant estimé</span><strong>{hidden ? '···' : formatEUR(upcomingAmount)}</strong></div>
-              <div><span>Dépenses du mois projetées</span><strong>{hidden ? '···' : formatEUR(cashflowProjection.projectedExpenses || 0)}</strong></div>
-            </div>
-            <button type="button" className="link-btn" onClick={() => setView?.('projection')}>Explorer la projection →</button>
-          </section>
-        );
-      })()}
-
-      {coachPanel && <div className="dash-coach-slot" data-dash-reveal>{coachPanel}</div>}
-
-      {/* ── §02 Cashflow mini — vue du mois en cours (sprint 2026-05-20) ── */}
-      <div data-dash-reveal>
-      <MiniCashflowCard
-        thisMonthStats={thisMonthStats}
-        currentMonth={currentMonth}
-        formatEUR={formatEUR}
-        hidden={hidden}
-        onOpenMonthly={() => setView?.('monthly')}
-      />
+      {/* Ce mois-ci + derniers mouvements. La prévision détaillée vit dans
+          Budget › Prévisions ; le texte du Coach, qui répétait les chiffres,
+          n'est plus affiché sur l'Accueil. */}
+      <div className="home-two-col">
+        <MonthAtAGlance
+          categoryMonthly={categoryMonthly}
+          categories={categories}
+          currentMonth={currentMonth}
+          budgets={budgets}
+          canEditBudgets={activeMemberId === 'all'}
+          formatEUR={formatEUR}
+          hidden={hidden}
+          onOpenBudget={() => setView?.('monthly')}
+          onOpenCategory={() => setView?.('monthly')}
+        />
+        <RecentMoves
+          transactions={recentTransactions || transactions}
+          accounts={accounts}
+          categories={categories}
+          transferIds={recentTransferIds || transferIds}
+          formatEUR={formatEUR}
+          hidden={hidden}
+          onOpenAll={() => setView?.('transactions')}
+        />
       </div>
 
       {/* ── §03 Mes comptes — masque 2026-05-21 (user feedback refonte ciblee
@@ -1166,21 +1163,6 @@ export function Dashboard({
         </div>
       </section>
       )}
-
-      {/* Point d'entrée sobre vers la page Transactions (liste déplacée) */}
-      <button type="button" className="dash-tx-link" data-dash-reveal onClick={() => setView?.('transactions')}>
-        <span className="dash-tx-link-main">
-          <span className="dash-eyebrow-label">{t('dashboard.recent')}</span>
-          <span className="dash-tx-link-sub">
-            {/* Le lien annonçait « 7 derniers jours » sans rien montrer :
-                il dit maintenant ce qu'il y a derrière. */}
-            {recentSummary.count > 0
-              ? `${recentSummary.count} opération${recentSummary.count > 1 ? 's' : ''} ces 7 derniers jours · ${hidden ? '···' : formatEUR(recentSummary.net)}`
-              : 'Aucune opération ces 7 derniers jours'}
-          </span>
-        </span>
-        <span className="dash-tx-link-cta">Voir les transactions →</span>
-      </button>
 
       {/* Modale Bilan complet (clic "Voir tout le patrimoine") */}
       <BilanModal

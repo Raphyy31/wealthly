@@ -8,7 +8,7 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, ArrowUpDown, Repeat, Trash2, Filter, X, RotateCcw, Sparkles, Plus, Download, ArrowLeftRight, PiggyBank, CreditCard, Inbox, FilterX, Copy, CircleHelp, CheckCircle2 } from 'lucide-react';
+import { Search, ArrowUpDown, Repeat, Trash2, Filter, X, RotateCcw, Sparkles, Plus, Download, ArrowLeftRight, PiggyBank, CreditCard, Inbox, FilterX, Copy, CircleHelp, CheckCircle2, ChevronRight } from 'lucide-react';
 import { formatDate, getTransferType, getTransferDestAccountId, buildTransferDestTag, ACCOUNT_ROLES, isBankSyncedSource } from '../utils.js';
 import { gsap } from '../utils/gsapSetup.js';
 import { AnimatedNumber } from '../components/AnimatedNumber.jsx';
@@ -19,7 +19,184 @@ import { gsap as gsapTx } from '../utils/gsapSetup.js';
 import { useIsNarrow } from '../hooks/useIsNarrow.js';
 import { needsTransactionReview } from '../components/ActionCenter.jsx';
 import { summarizeAllocations } from '../lookThrough.js';
-import { CAT_SOURCE_REASON, groupByMerchant } from '../merchants.js';
+import { CAT_SOURCE_REASON, groupByMerchant, merchantDisplayName, merchantKey } from '../merchants.js';
+import { ResponsiveModal } from '../components/ui/ResponsiveModal.jsx';
+
+// ─── Fiche opération (panneau) ─────────────────────────────────────────────
+// Tout ce qu'on peut savoir et faire sur UNE opération, sans quitter la
+// liste : catégorie et pourquoi, transparisation, historique du marchand,
+// « appliquer à tout le marchand », virement, suppression.
+const longDate = (iso) => {
+  try {
+    const s = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+      .format(new Date(`${String(iso).slice(0, 10)}T12:00:00`));
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  } catch { return iso; }
+};
+
+function TransactionSheet({
+  tx, transactions, accounts, categories, transferIds, lookThrough, fmt,
+  onClose, onChangeCategory, onApplyToMerchant, onMarkReviewed, onMarkTransfer, onUnmarkTransfer, onDelete,
+}) {
+  const [picking, setPicking] = useState(false);
+  const acc = accounts.find(a => a.id === tx.accountId);
+  const cat = categories.find(c => c.id === tx.categoryId);
+  const topCat = cat?.parent ? categories.find(c => c.id === cat.parent) : null;
+  const isTransfer = transferIds.has(tx.id);
+  const name = merchantDisplayName(tx) || tx.label || 'Opération';
+  const key = merchantKey(tx);
+
+  const history = useMemo(() => {
+    if (!key) return [];
+    return transactions
+      .filter(o => o.id !== tx.id && merchantKey(o) === key)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  }, [transactions, tx.id, key]);
+  const yearAgo = new Date();
+  yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+  const yearIso = yearAgo.toISOString().slice(0, 10);
+  const last12 = [tx, ...history].filter(o => String(o.date) >= yearIso);
+  const total12 = last12.reduce((sum, o) => sum + Math.abs(Number(o.amount) || 0), 0);
+  const siblings = history.filter(o => !o.isManualCategory && !transferIds.has(o.id) && o.categoryId !== tx.categoryId);
+  const needsReview = !isTransfer && (tx.reviewStatus === 'pending' || tx.catSource === 'unknown');
+  const reason = tx.isManualCategory ? 'classée par vous' : (CAT_SOURCE_REASON[tx.catSource] || null);
+  const lt = lookThrough?.byTransfer?.get(tx.id);
+  const funding = lookThrough?.bySpend?.get(tx.id);
+  const accLabel = acc ? `${acc.name || acc.bank}${acc.bank && acc.name && acc.bank !== acc.name ? ` (${acc.bank})` : ''}` : '';
+
+  return (
+    <ResponsiveModal open={true} onClose={onClose} title={`Opération ${name}`}>
+      <div className="txs-head">
+        <span
+          className="txs-icon"
+          style={{
+            background: isTransfer ? 'var(--bg-sunk)' : ((cat?.color || '#9ca3af') + '22'),
+            color: isTransfer ? 'var(--ink-2)' : (cat?.color || 'var(--ink-3)'),
+          }}
+          aria-hidden="true"
+        >
+          {isTransfer ? '↔' : (topCat?.icon || cat?.icon || '?')}
+        </span>
+        <div className="txs-title">
+          <h2>{name}</h2>
+          {tx.label && tx.label !== name && <small title={tx.label}>{tx.label}</small>}
+        </div>
+        <button type="button" className="txs-close" onClick={onClose} aria-label="Fermer"><X size={18}/></button>
+      </div>
+
+      <div className="txs-body">
+        <div className="txs-amount-row">
+          <strong className={`txs-amount num ${isTransfer ? 'transfer' : tx.amount >= 0 ? 'positive' : 'negative'}`}>
+            {tx.amount >= 0 ? '+' : ''}{fmt(tx.amount)}
+          </strong>
+          <span className="txs-meta">{longDate(tx.date)}{accLabel ? ` · ${accLabel}` : ''}</span>
+        </div>
+
+        <section className="txs-section">
+          <h4>Catégorie</h4>
+          {isTransfer ? (
+            <div className="txs-cat-row">
+              <span className="txs-cat"><b>Virement entre vos comptes</b><small>ni dépense, ni revenu</small></span>
+              {onUnmarkTransfer && (
+                <button type="button" className="ds-btn ghost sm" onClick={onUnmarkTransfer}>Ce n’est pas un virement</button>
+              )}
+            </div>
+          ) : (
+            <div className="txs-cat-row">
+              <span className="txs-cat">
+                <b>{cat ? `${cat.icon ? cat.icon + ' ' : ''}${topCat ? topCat.name + ' › ' : ''}${cat.name}` : 'Non classée'}</b>
+                {reason && <small>{reason}</small>}
+              </span>
+              <span className="txs-cat-actions">
+                {needsReview && cat && onMarkReviewed && (
+                  <button type="button" className="ds-btn primary sm" onClick={() => onMarkReviewed([tx.id])}>
+                    <CheckCircle2 size={13}/> Confirmer
+                  </button>
+                )}
+                <span className="txs-picker-anchor">
+                  <button type="button" className="ds-btn ghost sm" onClick={() => setPicking(p => !p)} aria-expanded={picking}>
+                    {cat ? 'Changer' : 'Classer'}
+                  </button>
+                  {picking && (
+                    <span className="txs-picker">
+                      <CatPicker
+                        categories={categories}
+                        currentId={tx.categoryId}
+                        onSelect={(catId) => { setPicking(false); onChangeCategory(catId); }}
+                        onClose={() => setPicking(false)}
+                      />
+                    </span>
+                  )}
+                </span>
+              </span>
+            </div>
+          )}
+          {!isTransfer && cat && siblings.length > 0 && onApplyToMerchant && (
+            <button type="button" className="txs-apply" onClick={() => onApplyToMerchant([tx.id, ...siblings.map(o => o.id)], tx.categoryId, name)}>
+              <span>
+                Classer aussi les {siblings.length} autre{siblings.length > 1 ? 's' : ''} opération{siblings.length > 1 ? 's' : ''} {name} en {cat.name}, et les prochaines
+              </span>
+              <ChevronRight size={14}/>
+            </button>
+          )}
+        </section>
+
+        {lt && (
+          <section className="txs-section">
+            <h4>Où est allé l’argent</h4>
+            <LookThroughLine entry={lt} accounts={accounts} categories={categories} fmt={fmt} defaultOpen/>
+          </section>
+        )}
+        {funding?.length > 0 && (
+          <section className="txs-section">
+            <h4>Financé par</h4>
+            {funding.map(f => {
+              const from = accounts.find(a => a.id === f.fromAccountId);
+              return <p key={f.outTxId} className="txs-line">{fmt(f.amount)} venus de <b>{accountShortName(from)}</b></p>;
+            })}
+          </section>
+        )}
+
+        {key && (
+          <section className="txs-section">
+            <h4>Chez {name}</h4>
+            <p className="txs-line">
+              {last12.length} opération{last12.length > 1 ? 's' : ''} sur 12 mois · <b className="num">{fmt(total12)}</b>
+              {last12.length > 1 && <> · en moyenne <b className="num">{fmt(total12 / last12.length)}</b></>}
+            </p>
+            {history.length > 0 && (
+              <ul className="txs-history">
+                {history.slice(0, 6).map(o => {
+                  const oc = categories.find(c => c.id === o.categoryId);
+                  return (
+                    <li key={o.id}>
+                      <span>{formatDate(o.date)}</span>
+                      <span className="txs-history-cat">{transferIds.has(o.id) ? 'Virement' : (oc?.name || 'Non classée')}</span>
+                      <b className="num">{fmt(o.amount)}</b>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <div className="txs-actions">
+          {!isTransfer && onMarkTransfer && (
+            <button type="button" className="ds-btn ghost sm" onClick={onMarkTransfer}>
+              <ArrowLeftRight size={13}/> C’est un virement entre mes comptes
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" className="ds-btn ghost sm txs-danger" onClick={onDelete}>
+              <Trash2 size={13}/> Supprimer
+            </button>
+          )}
+        </div>
+      </div>
+    </ResponsiveModal>
+  );
+}
 
 // Tri par marchand : une décision classe toutes les opérations d'un
 // marchand (et les prochaines, via une règle). Remplace le tri ligne à ligne
@@ -97,8 +274,8 @@ const accountShortName = (acc) => {
 
 // Transparisation d'un virement : où est allé l'argent, une fois arrivé sur
 // le compte destinataire. Repliée = une ligne ; dépliée = le détail ventilé.
-function LookThroughLine({ entry, accounts, categories, fmt }) {
-  const [open, setOpen] = useState(false);
+function LookThroughLine({ entry, accounts, categories, fmt, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
   const dest = accounts.find(a => a.id === entry.toAccountId);
   const { shown, more } = summarizeAllocations(entry);
   const parts = [];
@@ -110,7 +287,7 @@ function LookThroughLine({ entry, accounts, categories, fmt }) {
       <button
         type="button"
         className="tx-lt-summary"
-        onClick={() => setOpen(o => !o)}
+        onClick={(e) => { e.stopPropagation(); setOpen(o => !o); }}
         aria-expanded={open}
         title="Voir ce que ce virement a financé"
       >
@@ -485,6 +662,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
   const [sortKey, setSortKey] = useState('date');
   const [sortDir, setSortDir] = useState('desc');
   const [editingTx, setEditingTx] = useState(null);
+  const [sheetTxId, setSheetTxId] = useState(null);   // fiche opération ouverte
   // Popover "marquer comme virement interne" : { txId, anchorRect } | null
   const [transferPickerTx, setTransferPickerTx] = useState(null);
   const [editingSubcat, setEditingSubcat] = useState(null);  // tx.id whose Détail picker is open
@@ -615,8 +793,11 @@ export function Transactions({ transactions, accounts, categories, members = [],
         if (filters.dateTo && tx.date > filters.dateTo) return false;
         if (min != null && Math.abs(tx.amount) < min) return false;
         if (max != null && Math.abs(tx.amount) > max) return false;
-        if (filters.type === 'income' && tx.amount < 0) return false;
-        if (filters.type === 'expense' && tx.amount >= 0) return false;
+        // Dépenses / Entrées excluent les virements entre vos comptes (ce ne
+        // sont ni des dépenses ni des revenus) ; « Virements » les isole.
+        if (filters.type === 'income' && (tx.amount < 0 || transferIds.has(tx.id))) return false;
+        if (filters.type === 'expense' && (tx.amount >= 0 || transferIds.has(tx.id))) return false;
+        if (filters.type === 'transfer' && !transferIds.has(tx.id)) return false;
         if (filters.month && !tx.date.startsWith(filters.month)) return false;
         if (filters.tags.length > 0) {
           const txTags = tx.tags || [];
@@ -737,17 +918,38 @@ export function Transactions({ transactions, accounts, categories, members = [],
         </div>
       </div>
 
-      {(reviewCounts.unclassified > 0 || reviewCounts.confirm > 0 || reviewMode !== 'all') && (
+      {/* Hors tri : un seul bandeau, discret, qui annonce ce qui attend.
+          Pendant le tri : onglets À classer / À confirmer + « Terminer ». */}
+      {reviewMode === 'all' && (reviewCounts.unclassified + reviewCounts.confirm) > 0 && (
+        <button
+          type="button"
+          className="tx-triage-banner"
+          onClick={() => selectReviewMode(reviewCounts.unclassified > 0 ? 'unclassified' : 'confirm')}
+        >
+          <span className="tx-triage-count">{reviewCounts.unclassified + reviewCounts.confirm}</span>
+          <span className="tx-triage-copy">
+            <strong>opération{reviewCounts.unclassified + reviewCounts.confirm > 1 ? 's' : ''} à trier</strong>
+            <small>
+              {[
+                reviewCounts.unclassified > 0 ? `${reviewCounts.unclassified} à classer` : null,
+                reviewCounts.confirm > 0 ? `${reviewCounts.confirm} à confirmer` : null,
+              ].filter(Boolean).join(' · ')} — une décision par marchand
+            </small>
+          </span>
+          <span className="tx-triage-cta">Trier <ChevronRight size={14}/></span>
+        </button>
+      )}
+
+      {reviewMode !== 'all' && (
       <div className="tx-inbox-tabs" role="tablist" aria-label="État de classement">
         {[
-          ['all', 'Toutes'],
           ...(reviewCounts.unclassified > 0 || reviewMode === 'unclassified' ? [['unclassified', 'À classer']] : []),
           ...(reviewCounts.confirm > 0 || reviewMode === 'confirm' ? [['confirm', 'À confirmer']] : []),
           ...(reviewMode === 'auto' ? [['auto', 'Automatiques']] : []),
           ...(reviewMode === 'reviewed' ? [['reviewed', 'Validées']] : []),
         ].map(([id, label]) => (
           <button key={id} role="tab" aria-selected={reviewMode === id} className={reviewMode === id ? 'is-active' : ''} onClick={() => selectReviewMode(id)}>
-            <span>{label}</span>{id !== 'all' && <strong>{reviewCounts[id]}</strong>}
+            <span>{label}</span><strong>{reviewCounts[id]}</strong>
           </button>
         ))}
         {reviewMode === 'confirm' && reviewableIds.length > 0 && onMarkReviewed && (
@@ -755,10 +957,13 @@ export function Transactions({ transactions, accounts, categories, members = [],
             <CheckCircle2 size={13}/> Tout valider ({reviewableIds.length})
           </button>
         )}
+        <button className="tx-inbox-done" onClick={() => selectReviewMode('all')}>
+          Terminer le tri <X size={13}/>
+        </button>
       </div>
       )}
 
-      {(uncategorizedCount > 0 || reviewCounts.confirm > 0 || aiCatSummary) && (
+      {(reviewMode !== 'all' || aiCatRunning) && (uncategorizedCount > 0 || reviewCounts.confirm > 0 || aiCatSummary) && (
         <section className={`ai-review-card ${aiCatSummary?.status || 'idle'}`} aria-live="polite">
           <div className="ai-review-icon">
             {uncategorizedCount === 0 && reviewCounts.confirm === 0
@@ -1050,7 +1255,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
           })}
           {filters.type !== 'all' && (
             <button className="tx-active-chip" onClick={() => setField('type', 'all')}>
-              {filters.type === 'income' ? 'Revenus' : 'Dépenses'} <X size={11}/>
+              {({ income: 'Entrées', expense: 'Dépenses', transfer: 'Virements' })[filters.type] || filters.type} <X size={11}/>
             </button>
           )}
           {filters.accs.map(accId => {
@@ -1086,6 +1291,26 @@ export function Transactions({ transactions, accounts, categories, members = [],
           ))}
         </div>
       )}
+
+      {/* Filtres rapides en pastilles : le type d'opération en un clic. */}
+      <div className="tx-type-chips" role="group" aria-label="Type d’opération">
+        {[
+          ['all', 'Tout'],
+          ['expense', 'Dépenses'],
+          ['income', 'Entrées'],
+          ['transfer', 'Virements'],
+        ].map(([v, label]) => (
+          <button
+            key={v}
+            type="button"
+            className={`tx-type-chip ${filters.type === v ? 'active' : ''}`}
+            aria-pressed={filters.type === v}
+            onClick={() => setField('type', v)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
       {availableMonths.length > 0 && (
         <div className="tx-month-bar">
@@ -1317,7 +1542,15 @@ export function Transactions({ transactions, accounts, categories, members = [],
                               />
                             </div>
                           )}
-                          <div className="tx-card-label" data-tooltip={tx.label || 'Sans libellé'}>
+                          <div
+                            className="tx-card-label is-clickable"
+                            data-tooltip={tx.label || 'Sans libellé'}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => setSheetTxId(tx.id)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') setSheetTxId(tx.id); }}
+                            aria-label={`Ouvrir la fiche de l’opération ${tx.label || ''}`}
+                          >
                             <span className="tx-card-label-text">
                               {tx.label || 'Sans libellé'}
                               {tx.payeeName && <span className="tx-card-payee" title="Marchand canonique"> · {tx.payeeName}</span>}
@@ -1364,7 +1597,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
                             {!isTransfer && (
                               <button
                                 className="tx-mobile-cat"
-                                onClick={() => setEditingTx(tx.id)}
+                                onClick={(e) => { e.stopPropagation(); setEditingTx(tx.id); }}
                                 title="Changer la catégorie"
                               >
                                 {display
@@ -1522,6 +1755,41 @@ export function Transactions({ transactions, accounts, categories, members = [],
               <div className="tx-feed-more">+ {filtered.length - 200} transactions — affinez vos filtres pour les voir.</div>
             )}
           </div>
+        );
+      })()}
+
+      {sheetTxId && (() => {
+        const sheetTx = transactions.find(t => t.id === sheetTxId);
+        if (!sheetTx) return null;
+        const centerRect = { bottom: Math.round(window.innerHeight / 3), left: Math.max(16, Math.round(window.innerWidth / 2 - 160)) };
+        return (
+          <TransactionSheet
+            tx={sheetTx}
+            transactions={transactions}
+            accounts={accounts}
+            categories={categories}
+            transferIds={transferIds}
+            lookThrough={lookThrough}
+            fmt={fmt}
+            onClose={() => setSheetTxId(null)}
+            onChangeCategory={(catId) => {
+              if (catId === 'transfer') {
+                setSheetTxId(null);
+                setTransferPickerTx({ txId: sheetTx.id, anchorRect: centerRect });
+              } else {
+                updateCategory(sheetTx.id, catId);
+              }
+            }}
+            onApplyToMerchant={onCategorizeGroup ? (ids, categoryId, name) => onCategorizeGroup({ ids, categoryId, name }) : null}
+            onMarkReviewed={onMarkReviewed}
+            onMarkTransfer={setTransferOverride ? () => { setSheetTxId(null); setTransferPickerTx({ txId: sheetTx.id, anchorRect: centerRect }); } : null}
+            onUnmarkTransfer={setTransferOverride ? async () => {
+              const currentTags = (sheetTx.tags || []).filter(t => !(typeof t === 'string' && t.startsWith('transfer-dest:')));
+              if (updateTags) await updateTags(sheetTx.id, currentTags);
+              await setTransferOverride(sheetTx.id, false);
+            } : null}
+            onDelete={deleteTransaction ? async () => { await deleteTransaction(sheetTx.id); setSheetTxId(null); } : null}
+          />
         );
       })()}
 

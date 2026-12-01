@@ -9,7 +9,7 @@ import {
   PieChart, Pie, Cell, ResponsiveContainer, Tooltip, AreaChart, Area,
 } from 'recharts';
 import {
-  Plus, Wallet, BarChart3, Bitcoin, TrendingUp, TrendingDown, CreditCard, Home, Sparkles, PiggyBank, ChevronRight,
+  Plus, Wallet, BarChart3, Bitcoin, TrendingUp, TrendingDown, CreditCard, Home, Sparkles, PiggyBank, ChevronRight, Calculator,
 } from 'lucide-react';
 import { ASSET_CLASS_MAP } from '../constants.js';
 import { AnimatedNumber } from '../components/AnimatedNumber.jsx';
@@ -75,7 +75,7 @@ const SUBTYPE_TO_EDITOR = {
   autre:  { kind: 'asset', type: 'other_asset' },
 };
 
-export function Wealth({ assets, liabilities, members, activeMemberId, visibleAssets, visibleLiabilities, saveAsset, deleteAsset, saveLiability, deleteLiability, memberShare, fmt, wealthHistory = [], accounts = [], accountBalances = {}, transactions = [], liquidWealth = 0, onOpenAddWizard, reload, seededNewItem, onSeededConsumed }) {
+export function Wealth({ assets, liabilities, members, activeMemberId, visibleAssets, visibleLiabilities, saveAsset, deleteAsset, saveLiability, deleteLiability, memberShare, fmt, wealthHistory = [], accounts = [], accountBalances = {}, transactions = [], liquidWealth = 0, onOpenAddWizard, onOpenTool, reload, seededNewItem, onSeededConsumed }) {
   const { t } = useTranslation();
   const [editingAsset, setEditingAsset] = useState(null);
   const [editingLia, setEditingLia] = useState(null);
@@ -573,6 +573,27 @@ export function Wealth({ assets, liabilities, members, activeMemberId, visibleAs
           </section>
         );
       })()}
+
+      {/* Outils du patrimoine — anciennement des rubriques à part entière
+          (« Explorer ») : ils vivent désormais là où on en a besoin. */}
+      {onOpenTool && (
+        <section className="wealth-tools" data-reveal aria-label="Outils">
+          <h3>Outils</h3>
+          <div className="wealth-tools-grid">
+            {[
+              { id: 'dca', icon: <TrendingUp size={18}/>, title: 'Investissements programmés', desc: 'Vos versements réguliers (DCA) et leur projection.' },
+              { id: 'immo', icon: <Home size={18}/>, title: 'Simulateur immobilier', desc: 'Capacité d’emprunt, mensualité, reste à vivre.' },
+              { id: 'tax', icon: <Calculator size={18}/>, title: 'Fiscalité', desc: 'Estimez votre impôt sur le revenu et vos crédits.' },
+            ].map(tool => (
+              <button key={tool.id} type="button" className="wealth-tool" onClick={() => onOpenTool(tool.id)}>
+                <span className="wealth-tool-icon">{tool.icon}</span>
+                <span className="wealth-tool-copy"><strong>{tool.title}</strong><small>{tool.desc}</small></span>
+                <ChevronRight size={15} className="wealth-tool-chev"/>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {openCategoryModal && (
         <CategoryDetailModal

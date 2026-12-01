@@ -26,10 +26,18 @@ const normalizeKey = (s) => String(s || '')
   .trim();
 
 /** Mot-clé marchand lisible (« UBER », « La Redoute »), ou null. */
+// Libellés de carte : « CB REVOLUT**4821 DUBLIN », « UBER *TRIP » — les
+// étoiles et numéros de carte collés au marchand empêchaient l'extraction.
+const cleanCardLabel = (label) => String(label || '')
+  .replace(/\*+\s*\d*/g, ' ')
+  .replace(/^(CB|CARTE|PAIEMENT CB|ACHAT CB)\s+/i, '')
+  .replace(/\s{2,}/g, ' ')
+  .trim();
+
 export function merchantName(tx) {
   if (!tx) return null;
   if (tx.payeeName) return String(tx.payeeName).trim() || null;
-  const extracted = extractMerchantFromLabel(tx.label || '');
+  const extracted = extractMerchantFromLabel(cleanCardLabel(tx.label));
   return extracted && extracted.length >= 2 ? extracted : null;
 }
 
