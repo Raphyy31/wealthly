@@ -517,8 +517,16 @@ def health():
     # | null). Présence uniquement — aucune clé exposée. Permet de vérifier en
     # un coup d'œil que la variable Railway est bien vue par le process
     # (diagnostic clé mal nommée / posée sur le mauvais service).
+    # enable_banking : configured | not_configured | key_unusable — même
+    # logique, présence seulement (ni l'ID d'application ni la clé).
     from app.services.llm import resolve_provider
-    return {"status": "ok", "version": "2.0.0", "ai_provider": resolve_provider()}
+    return {
+        "status": "ok",
+        "version": "2.0.0",
+        "ai_provider": resolve_provider(),
+        "bank_provider": "enablebanking",
+        "enable_banking": _eb_service.health_status(),
+    }
 
 # Mount all routers
 app.include_router(auth.router)

@@ -47,11 +47,10 @@ def eb_mock(monkeypatch):
                 raise HTTPException(status_code=502, detail="La banque ne répond pas correctement pour le moment.")
             if body["code"] == "used-code":
                 raise HTTPException(status_code=404, detail="Compte ou session introuvable côté banque.")
-            return {
-                "session_id": "sess-1",
-                "accounts": session_accounts["value"],
-                "access": {"valid_until": (datetime.now(timezone.utc) + timedelta(days=90)).isoformat()},
-            }
+            session = {"session_id": "sess-1", "accounts": session_accounts["value"]}
+            if body["code"] != "no-access-code":
+                session["access"] = {"valid_until": (datetime.now(timezone.utc) + timedelta(days=90)).isoformat()}
+            return session
         if path == "/sessions/sess-1" and method == "GET":
             calls["sessions_get"] += 1
             return {"status": "AUTHORIZED", "accounts": [a["uid"] for a in session_accounts["value"]],
@@ -169,6 +168,24 @@ def test_complete_exchanges_code_once_and_stores_accounts(client, auth_headers, 
     assert conn["status"] == "authorized"
     assert conn["provider"] == "enablebanking"
     assert 89 <= conn["days_until_expiry"] <= 90
+
+
+def test_complete_without_valid_until_uses_bank_consent_cap(client, auth_headers, eb_mock):
+    state = _connect(client, auth_headers, bank="BNP Paribas").json()["state"]
+    assert _complete(client, auth_headers, state, code="no-access-code").json()["status"] == "authorized"
+    conn = _connections(client, auth_headers)[0]
+    assert 89 <= conn["days_until_expiry"] <= 90   # plafond BNP = 90 j, pas 180
+
+
+def test_health_reports_enable_banking_state(client, monkeypatch):
+    monkeypatch.setattr(banking_mod.settings, "ENABLE_BANKING_APP_ID", "")
+    body = client.get("/health").json()
+    assert body["bank_provider"] == "enablebanking"
+    assert body["enable_banking"] == "not_configured"
+    monkeypatch.setattr(banking_mod.settings, "ENABLE_BANKING_APP_ID", "app-123")
+    monkeypatch.setattr(banking_mod.settings, "ENABLE_BANKING_PRIVATE_KEY_B64", "")
+    monkeypatch.setattr(banking_mod.settings, "ENABLE_BANKING_PRIVATE_KEY", "pas une clé")
+    assert client.get("/health").json()["enable_banking"] == "key_unusable"
 
 
 def test_complete_with_bank_error_marks_connection_error(client, auth_headers, eb_mock):

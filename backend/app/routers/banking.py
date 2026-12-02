@@ -668,6 +668,16 @@ async def complete_connection(
     db.commit()
 
     valid_until = (session.get("access") or {}).get("valid_until")
+    if not valid_until:
+        # Pas de date renvoyée : on reprend le plafond de la banque (celui
+        # demandé à /connect), compté depuis la création de la connexion.
+        aspsp = None
+        try:
+            aspsp = next((a for a in await _aspsps(conn.bank_country or "FR") if a["name"] == conn.bank_name), None)
+        except HTTPException:
+            pass
+        start = conn.created_at or datetime.utcnow()
+        valid_until = (start + timedelta(days=_consent_days(aspsp))).replace(microsecond=0).isoformat() + "Z"
     days = _access_days(valid_until)
     entries = [
         eb.account_entry(acc, conn.bank_name, valid_until, days)

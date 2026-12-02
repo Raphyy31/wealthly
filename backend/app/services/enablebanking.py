@@ -76,6 +76,18 @@ def config_status() -> str:
     return f"configured (app_id={app_id[:8]}…, redirect={settings.ENABLE_BANKING_REDIRECT_URI})"
 
 
+def health_status() -> str:
+    """État court pour /health (aucun secret) : configured | not_configured |
+    key_unusable."""
+    if not settings.ENABLE_BANKING_APP_ID:
+        return "not_configured"
+    try:
+        app_jwt()
+    except Exception:
+        return "key_unusable"
+    return "configured"
+
+
 def app_jwt() -> str:
     """JWT d'application, mis en cache jusqu'à 5 min de son expiration."""
     app_id = settings.ENABLE_BANKING_APP_ID
