@@ -117,6 +117,18 @@ class WrongPeriod(HTTPException):
 
 _SESSION_GONE_MARKERS = ("EXPIRED", "CLOSED", "REVOKED", "NOT_EXIST", "INVALID", "CANCELLED")
 
+# Codes d'erreur Enable Banking (enum ErrorCode de la doc) qui méritent un
+# message explicite, surtout lors des premières connexions.
+_KNOWN_ERRORS: dict[str, tuple[int, str]] = {
+    "NO_ACCOUNTS_ADDED": (403, "Application Enable Banking en mode restreint : ajoute ce compte dans « Linked accounts » du control panel, puis relance la connexion."),
+    "REDIRECT_URI_NOT_ALLOWED": (502, "Adresse de retour refusée par Enable Banking : ENABLE_BANKING_REDIRECT_URI doit être identique à l'URL déclarée dans le control panel (slash final compris)."),
+    "WRONG_ASPSP_PROVIDED": (400, "Banque inconnue chez Enable Banking."),
+    "EXPIRED_AUTHORIZATION_CODE": (400, "Le code d'autorisation de la banque a expiré : relance la connexion."),
+    "WRONG_AUTHORIZATION_CODE": (400, "Code d'autorisation de la banque invalide : relance la connexion."),
+    "ALREADY_AUTHORIZED": (400, "Ce code d'autorisation a déjà été utilisé : relance la connexion."),
+    "PSU_HEADER_NOT_PROVIDED": (400, "Cette banque n'accepte que les lectures faites en ta présence : lance « Sync » depuis l'app."),
+}
+
 
 def _error_code(body) -> str:
     if isinstance(body, dict):
@@ -152,7 +164,11 @@ def _raise_for_error(status: int, body) -> None:
     if "PERIOD" in code:
         raise WrongPeriod(message or "Période d'historique refusée par la banque")
 
-    if "TIMEOUT" in code or status >= 500:
+    if code in _KNOWN_ERRORS:
+        http_status, detail = _KNOWN_ERRORS[code]
+        raise HTTPException(status_code=http_status, detail=detail)
+
+    if "TIMEOUT" in code or status >= 500 or status == 408:
         return  # transitoire → retenté
 
     if status == 401:
@@ -167,7 +183,10 @@ def _raise_for_error(status: int, body) -> None:
         raise HTTPException(status_code=403, detail=f"Accès refusé par la banque{suffix}. Reconnecte ta banque depuis Réglages.")
     if status == 404:
         raise HTTPException(status_code=404, detail="Compte ou session introuvable côté banque. La connexion est peut-être obsolète.")
-    raise HTTPException(status_code=502, detail=f"Erreur banque ({status}{' · ' + code if code else ''}) {message}".strip())
+    # 400 / 422 : requête refusée, la relancer à l'identique ne servirait à
+    # rien (≠ 502, réservé aux pannes côté banque).
+    http_status = 400 if status in (400, 422) else 502
+    raise HTTPException(status_code=http_status, detail=f"Erreur banque ({status}{' · ' + code if code else ''}) {message}".strip())
 
 
 async def _eb(

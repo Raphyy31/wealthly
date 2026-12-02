@@ -204,6 +204,24 @@ def test_complete_transient_failure_keeps_connection_pending(client, auth_header
     assert _connections(client, auth_headers)[0]["status"] == "pending"
 
 
+def test_complete_expired_code_is_terminal(client, auth_headers, eb_mock, monkeypatch):
+    """Un code refusé (422) n'est pas une panne : connexion en erreur."""
+    real = banking_mod._eb
+
+    async def fake(method, path, body=None, params=None, psu=None):
+        if path == "/sessions" and method == "POST":
+            banking_mod._raise_for_error(422, {"error": "EXPIRED_AUTHORIZATION_CODE"})
+        return await real(method, path, body=body, params=params, psu=psu)
+
+    state = _connect(client, auth_headers).json()["state"]
+    monkeypatch.setattr(banking_mod, "_eb", fake)
+    resp = _complete(client, auth_headers, state, code="old-code")
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "error"
+    conn = _connections(client, auth_headers)[0]
+    assert "expiré" in conn["error_message"]
+
+
 def test_complete_rejected_code_is_terminal(client, auth_headers, eb_mock):
     state = _connect(client, auth_headers).json()["state"]
     resp = _complete(client, auth_headers, state, code="used-code")
@@ -301,6 +319,11 @@ def test_reconnect_unknown_legacy_bank(client, auth_headers, eb_mock, db_session
     (404, {"error": "SESSION_DOES_NOT_EXIST"}, banking_mod.SessionGone, 403),
     (422, {"error": "WRONG_TRANSACTIONS_PERIOD"}, banking_mod.WrongPeriod, 400),
     (401, {"error": "UNAUTHORIZED"}, HTTPException, 502),
+    (422, {"error": "EXPIRED_AUTHORIZATION_CODE"}, HTTPException, 400),
+    (422, {"error": "ALREADY_AUTHORIZED"}, HTTPException, 400),
+    (422, {"error": "NO_ACCOUNTS_ADDED"}, HTTPException, 403),
+    (400, {"error": "REDIRECT_URI_NOT_ALLOWED"}, HTTPException, 502),
+    (422, {"message": "x", "code": 422, "error": "WRONG_REQUEST_PARAMETERS"}, HTTPException, 400),
 ])
 def test_error_translation(status, body, expected_exc, expected_status):
     with pytest.raises(expected_exc) as exc:
@@ -312,6 +335,7 @@ def test_error_translation(status, body, expected_exc, expected_status):
     (500, {"error": "ASPSP_ERROR"}),
     (504, {"error": "ASPSP_TIMEOUT"}),
     (429, {"error": "RATE_LIMIT_EXCEEDED"}),
+    (408, {"code": 408}),
 ])
 def test_transient_errors_are_retried(status, body):
     assert banking_mod._raise_for_error(status, body) is None

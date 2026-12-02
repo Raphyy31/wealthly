@@ -1,8 +1,10 @@
 # Bascule GoCardless → Enable Banking
 
-**État au 2026-12-01 : bascule codée.** `backend/app/routers/banking.py` parle
-désormais à Enable Banking. Il reste à poser les variables sur Railway (voir
-plus bas) puis à tester une vraie connexion.
+**État au 2026-12-02 : bascule déployée en prod** (`main` 54a4df3+). Le code a
+été recoupé avec la référence officielle de l'API (codes d'erreur, statuts,
+unités). Prod : `GET /health` → `"enable_banking": "not_configured"` tant que
+les variables Railway ne sont pas posées (voir plus bas) — toute la partie
+bancaire répond alors 503 « non configurée ».
 
 ## Ce qui est en place
 - `app/config.py` : variables `ENABLE_BANKING_*`. La redirection par défaut vaut
@@ -42,6 +44,12 @@ plus bas) puis à tester une vraie connexion.
 - 401 Enable Banking hors session : JWT régénéré une fois, puis 502 « vérifie
   ENABLE_BANKING_APP_ID et la clé ». Jamais de 401 renvoyé au front (il
   déconnecterait l'utilisateur).
+- Messages dédiés (`_KNOWN_ERRORS`) : `NO_ACCOUNTS_ADDED` (mode restreint,
+  compte non lié dans le control panel), `REDIRECT_URI_NOT_ALLOWED`,
+  `EXPIRED_AUTHORIZATION_CODE`, `WRONG_AUTHORIZATION_CODE`,
+  `ALREADY_AUTHORIZED`, `PSU_HEADER_NOT_PROVIDED`, `WRONG_ASPSP_PROVIDED`.
+- Autres 400/422 → HTTP 400 (requête refusée, pas de nouvel essai) ; 408 et
+  5xx → retentés.
 
 ## Reprise des connexions GoCardless
 - `/connections` renvoie `status:"error"`, `provider:"gocardless"` et un
@@ -62,8 +70,11 @@ plus bas) puis à tester une vraie connexion.
   (`base64 -i cle.pem | tr -d '\n'` sur Mac)
 - `ENABLE_BANKING_REDIRECT_URI` : facultatif, à poser seulement si l'URL
   déclarée dans le control panel n'est pas `https://wealthly-six.vercel.app/`.
-- Après déploiement, vérifier dans les logs Railway la ligne
-  `[enablebanking] configured (app_id=…, redirect=…)`.
+- Après déploiement, ouvrir
+  `https://wealthly-production-45aa.up.railway.app/health` : il doit afficher
+  `"enable_banking": "configured"` (`key_unusable` = clé illisible, mauvais
+  base64 ou mauvais fichier). Le détail est dans les logs Railway, ligne
+  `[enablebanking] …` au démarrage.
 - Mode **Restricted** : seuls les comptes liés dans le control panel
   (« Linked accounts ») sont lisibles. Usage commercial = contrat + KYB.
 - Les variables `GOCARDLESS_*` peuvent être retirées.
