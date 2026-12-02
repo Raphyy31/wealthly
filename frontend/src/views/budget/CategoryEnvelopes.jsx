@@ -64,6 +64,62 @@ function EnvelopeEditor({ initial, onSave, onReset, onCancel }) {
   );
 }
 
+/** Calcul partagé par « Reste à dépenser » et la liste des enveloppes. */
+export function useEnvelopes({ categoryMonthly, categories, month, currentMonth, userBudgets, canEditBudgets }) {
+  const byTop = useMemo(() => rollUpByTopCategory(categoryMonthly, categories), [categoryMonthly, categories]);
+  return useMemo(() => buildEnvelopes({
+    byCat: byTop,
+    month,
+    currentMonth,
+    userBudgets: canEditBudgets ? userBudgets : null,
+  }), [byTop, month, currentMonth, userBudgets, canEditBudgets]);
+}
+
+// ── « Reste à dépenser » : LE chiffre du budget (modèle Revolut) ──────────
+export function RemainingToSpend({ env, monthLabel, fmt }) {
+  if (!env?.rows?.length || !env.totals.envelope) return null;
+  const { totals, isCurrent, dayOfMonth, daysInMonth, elapsed } = env;
+  const remaining = totals.envelope - totals.spent;
+  const over = remaining < 0;
+  const daysLeft = Math.max(0, daysInMonth - dayOfMonth);
+  // Rythme : catégories variables uniquement (les charges fixes tombent en
+  // une fois et fausseraient la comparaison).
+  const variable = env.rows.filter(r => r.expectedToDate != null);
+  const spentVar = variable.reduce((s, r) => s + r.spent, 0);
+  const expectedVar = variable.reduce((s, r) => s + r.expectedToDate, 0);
+  const paceGap = spentVar - expectedVar;
+  const ahead = isCurrent && paceGap > 20 && paceGap > expectedVar * 0.1;
+  const pct = Math.min(100, (totals.spent / totals.envelope) * 100);
+
+  return (
+    <section className={`rts-card ${over ? 'is-over' : ''}`} data-reveal>
+      <div className="rts-main">
+        <span className="rts-label">{isCurrent ? 'Reste à dépenser' : `Bilan · ${monthLabel}`}</span>
+        <strong className="rts-value num">
+          {over ? `−${fmt(Math.abs(remaining))}` : fmt(remaining)}
+        </strong>
+        <span className="rts-sub">
+          {over ? 'au-delà de vos enveloppes' : `sur ${fmt(totals.envelope)} d’enveloppes`}
+          {isCurrent && !over && daysLeft > 0 && <> · {daysLeft} jour{daysLeft > 1 ? 's' : ''} restant{daysLeft > 1 ? 's' : ''} · ≈ {fmt(remaining / daysLeft)} / jour</>}
+          {isCurrent && daysLeft === 0 && <> · dernier jour du mois</>}
+        </span>
+      </div>
+      <div className="rts-side">
+        <span className="rts-bar" aria-hidden="true"><span style={{ width: `${pct}%` }}/></span>
+        <span className="rts-facts">
+          <span><b className="num">{fmt(totals.spent)}</b> dépensés</span>
+          {isCurrent && elapsed < 0.95 && <span>≈ <b className="num">{fmt(totals.projection)}</b> en fin de mois</span>}
+          {isCurrent && (
+            <span className={ahead ? 'is-ahead' : ''}>
+              {ahead ? `En avance de ${fmt(paceGap)} sur le rythme` : 'Dans le rythme du mois'}
+            </span>
+          )}
+        </span>
+      </div>
+    </section>
+  );
+}
+
 export function CategoryEnvelopes({
   categoryMonthly,
   categories,
@@ -75,15 +131,12 @@ export function CategoryEnvelopes({
   onSetBudget,
   onOpenHistory,
   fmt,
+  env: providedEnv = null,
+  hideTotal = false,   // « Reste à dépenser » affiche déjà le total
 }) {
   const [editing, setEditing] = useState(null);
-  const byTop = useMemo(() => rollUpByTopCategory(categoryMonthly, categories), [categoryMonthly, categories]);
-  const env = useMemo(() => buildEnvelopes({
-    byCat: byTop,
-    month,
-    currentMonth,
-    userBudgets: canEditBudgets ? userBudgets : null,
-  }), [byTop, month, currentMonth, userBudgets, canEditBudgets]);
+  const computedEnv = useEnvelopes({ categoryMonthly, categories, month, currentMonth, userBudgets, canEditBudgets });
+  const env = providedEnv || computedEnv;
 
   const catOf = (id) => categories.find(c => c.id === id);
   const displayName = (id) => {
@@ -106,12 +159,14 @@ export function CategoryEnvelopes({
             {' '}Cliquez une catégorie pour voir son historique.
           </p>
         </div>
-        <div className="env-total">
-          <strong className="num">{fmt(totals.spent)}</strong>
-          <span> / {fmt(totals.envelope)}</span>
-          {env.isCurrent && env.elapsed < 0.95 && <small>≈ {fmt(totals.projection)} fin de mois</small>}
-          <span className="env-total-bar"><span style={{ width: `${pct}%` }}/></span>
-        </div>
+        {!hideTotal && (
+          <div className="env-total">
+            <strong className="num">{fmt(totals.spent)}</strong>
+            <span> / {fmt(totals.envelope)}</span>
+            {env.isCurrent && env.elapsed < 0.95 && <small>≈ {fmt(totals.projection)} fin de mois</small>}
+            <span className="env-total-bar"><span style={{ width: `${pct}%` }}/></span>
+          </div>
+        )}
       </header>
 
       <ul className="env-list">

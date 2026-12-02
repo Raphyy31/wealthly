@@ -262,7 +262,7 @@ export function Projection({
     <div className="projection-view" ref={rootRef}>
       <div className="subview-header" data-reveal>
         <div>
-          <h1>Votre <em>projection.</em></h1>
+          <h1>Vos <em>prévisions.</em></h1>
           <p>Anticipez votre trésorerie liquide — soldes futurs, échéances et coups durs.</p>
         </div>
         <button className="ds-btn primary" onClick={() => setEditor({})}>

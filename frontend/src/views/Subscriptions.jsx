@@ -164,7 +164,7 @@ export function SubscriptionsView({ transactions = [], categories = [], transfer
     <div className="subs-view" ref={rootRef}>
       <div className="subview-header" data-reveal>
         <div>
-          <h1>Vos <em>abonnements.</em></h1>
+          <h1>Charges fixes <em>et abonnements.</em></h1>
           <p>Tout ce qui se prélève automatiquement — et ce que vous pouvez récupérer.</p>
         </div>
       </div>

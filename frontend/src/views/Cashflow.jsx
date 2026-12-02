@@ -156,7 +156,7 @@ export function Cashflow({
     <div className="cashflow-view" ref={rootRef}>
       <div className="subview-header" data-reveal>
         <div>
-          <h1>Votre <em>cashflow.</em></h1>
+          <h1>Flux <em>du mois.</em></h1>
           <p>Entrées, sorties et soldes nets — visualisés sur la période.</p>
         </div>
       </div>

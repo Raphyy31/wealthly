@@ -39,7 +39,7 @@ import { useIsNarrow } from '../hooks/useIsNarrow.js';
 import { RefMonthEditor } from '../components/RefMonthEditor.jsx';
 import { FiftyThirtyTwentyModal } from '../components/FiftyThirtyTwentyModal.jsx';
 import { SubscriptionsSummary } from './Subscriptions.jsx';
-import { CategoryEnvelopes } from './budget/CategoryEnvelopes.jsx';
+import { CategoryEnvelopes, RemainingToSpend, useEnvelopes } from './budget/CategoryEnvelopes.jsx';
 import { CategoryHistoryPanel } from './budget/CategoryHistoryPanel.jsx';
 
 const SAVING_SLUGS = new Set(['savings']);
@@ -806,45 +806,40 @@ export function Monthly({
     });
   };
 
+  const canEditBudgets = isHouseholdScope && !!setBudget;
+  const envelopes = useEnvelopes({
+    categoryMonthly, categories, month: selectedMonth, currentMonth, userBudgets: budgets, canEditBudgets,
+  });
+
   const rootRef = usePageEnter(); // motion d'entrée standard (charte Forêt)
 
   return (
     <div className="monthly-v5" ref={rootRef}>
-      {/* ── Page header ─────────────────────────────────────────────── */}
+      {/* ── En-tête : titre + mois. Les outils d'analyse (50/30/20, mois
+           type, flux) sont regroupés plus bas dans « Analyse avancée ». */}
       <div className="subview-header" data-reveal>
         <div>
           <h1>{t('views.monthly.title')} <em>{t('views.monthly.titleAccent')}</em></h1>
           <p>
-            {t('views.monthly.subtitle')}
-            <span className="mon-scope-chip" title={refMonthScope === 'household' ? 'Mois type partagé du foyer (compte joint)' : 'Mois type personnel'}>
+            Ce qu'il vous reste à dépenser, catégorie par catégorie.
+            <span className="mon-scope-chip" title={refMonthScope === 'household' ? 'Budget du compte commun' : 'Budget personnel'}>
               {refMonthScope === 'household' ? '👪' : '👤'} {scopeLabel}
             </span>
           </p>
         </div>
-        <div className="mon-actions">
-          <button className="ds-btn" onClick={() => setShow5030(true)}>
-            <Target size={14}/> {isNarrow ? 'Répartition' : '50 / 30 / 20'}
-          </button>
-          {!isChildScope && (
-            <button className="ds-btn primary" onClick={() => setShowEditor(true)}>
-              <Edit3 size={14}/> {isNarrow ? 'Mois type' : (hasRefMonth ? 'Modifier le mois type' : 'Créer le mois type')}
-            </button>
-          )}
-        </div>
       </div>
 
-      {/* ── Child scope empty state — pas de Mois type perso pour les enfants ── */}
+      {/* ── Child scope empty state — pas de budget propre pour les enfants ── */}
       {isChildScope && (
         <section className="card mon-empty-state">
           <div className="mon-empty-illu">
             <Target size={32}/>
           </div>
-          <h3>Pas de <em>mois type</em> pour {activeMember.name}.</h3>
-          <p>Les dépenses des enfants apparaissent dans le Mois type de la <strong>Famille</strong> (compte joint). Bascule sur l'onglet Famille en haut pour l'éditer.</p>
+          <h3>Pas de <em>budget</em> pour {activeMember.name}.</h3>
+          <p>Les dépenses des enfants apparaissent dans le budget de la <strong>Famille</strong> (compte joint). Basculez sur « Famille » en haut de la page.</p>
         </section>
       )}
 
-      {/* ── Month picker ────────────────────────────────────────────── */}
       {!isChildScope && (
         <MonthPicker
           selectedMonth={selectedMonth}
@@ -854,10 +849,30 @@ export function Monthly({
         />
       )}
 
-      {!isChildScope && (monthAttribution.shiftedIn.length > 0 || monthAttribution.shiftedOut.length > 0) && (
-        <MonthAttributionNotice attribution={monthAttribution} selectedMonth={selectedMonth} fmt={fmt}/>
+      {/* ── LE chiffre : ce qu'il reste à dépenser ce mois-ci ─────────── */}
+      {!isChildScope && (
+        <RemainingToSpend env={envelopes} monthLabel={monthHumanLabel(selectedMonth).toLowerCase()} fmt={fmt}/>
       )}
 
+      {/* ── Enveloppes par catégorie (auto, ajustables en vue Famille) ── */}
+      {!isChildScope && (
+        <CategoryEnvelopes
+          env={envelopes}
+          hideTotal
+          categoryMonthly={categoryMonthly}
+          categories={categories}
+          month={selectedMonth}
+          currentMonth={currentMonth}
+          monthLabel={monthHumanLabel(selectedMonth).toLowerCase()}
+          userBudgets={budgets}
+          canEditBudgets={canEditBudgets}
+          onSetBudget={setBudget}
+          onOpenHistory={setHistoryCat}
+          fmt={fmt}
+        />
+      )}
+
+      {/* ── Ressources, dépenses, épargne du mois ───────────────────── */}
       {!isChildScope && (hasRefMonth || monthTx.length > 0 || jointFunding.total > 0) && (
         <Kpi
           realTotals={realTotals}
@@ -874,110 +889,104 @@ export function Monthly({
         />
       )}
 
-      {/* ── Enveloppes par catégorie : le cœur du suivi de budget ──────
-           Remplies automatiquement (moyenne 3 mois), rythme du mois,
-           projection, tendance ; clic = historique 12 mois. */}
-      {!isChildScope && (
-        <CategoryEnvelopes
-          categoryMonthly={categoryMonthly}
-          categories={categories}
-          month={selectedMonth}
-          currentMonth={currentMonth}
-          monthLabel={monthHumanLabel(selectedMonth).toLowerCase()}
-          userBudgets={budgets}
-          canEditBudgets={isHouseholdScope && !!setBudget}
-          onSetBudget={setBudget}
-          onOpenHistory={setHistoryCat}
-          fmt={fmt}
-        />
+      {/* Explication du décalage salaire (jour pivot) : utile, mais après les chiffres. */}
+      {!isChildScope && (monthAttribution.shiftedIn.length > 0 || monthAttribution.shiftedOut.length > 0) && (
+        <MonthAttributionNotice attribution={monthAttribution} selectedMonth={selectedMonth} fmt={fmt}/>
       )}
 
-      {/* ── 50/30/20 strip inline ───────────────────────────────────
-           Surfacé en haut pour que la lecture besoins/envies/épargne soit
-           immédiate. Le détail (recos + comparaison mois type) reste dans
-           la modale via le bouton du header. */}
-      {!isChildScope && fiftyThirtyTwenty && (fiftyThirtyTwenty.needs || fiftyThirtyTwenty.wants || fiftyThirtyTwenty.savings || fiftyThirtyTwenty.unclassified) > 0 && (
-        <FiftyThirtyTwentyStrip ftt={fiftyThirtyTwenty} onOpenDetails={() => setShow5030(true)} onOpenTransactions={onOpenTransactions} fmt={fmt}/>
-      )}
-
-      {/* Bloc abonnements — argument de vente mis en scène dans le budget mensuel */}
-      {!isChildScope && (
-        <SubscriptionsSummary transactions={transactions} categories={categories} onOpen={onOpenSubscriptions}/>
-      )}
-
-
-      {/* ── Empty state : pas de Mois type ET pas de tx reelles ─────── */}
-      {!isChildScope && !hasRefMonth && realSankeyData.nodes.length === 0 && (
+      {!isChildScope && monthTx.length === 0 && jointFunding.total === 0 && !envelopes.rows.length && (
         <section className="card mon-empty-state">
-          <div className="mon-empty-illu">
-            <Sparkles size={20} className="mon-empty-spark mon-empty-spark-1"/>
-            <Target size={32}/>
-            <Sparkles size={14} className="mon-empty-spark mon-empty-spark-2"/>
-          </div>
-          <h3>Créez votre <em>mois type.</em></h3>
-          <p>Le mois type est votre budget habituel : revenus, dépenses et épargne de référence. Yotori Finance le comparera ensuite au mois réel.</p>
-          <button className="ds-btn primary lg" onClick={() => setShowEditor(true)}>
-            <Edit3 size={14}/> Créer mon mois type
-          </button>
+          <div className="mon-empty-illu"><Target size={32}/></div>
+          <h3>Rien à suivre <em>pour ce mois.</em></h3>
+          <p>Dès que vos opérations arrivent (banque connectée ou relevé importé), Yotori Finance crée vos enveloppes à partir de vos habitudes.</p>
         </section>
       )}
 
-      {/* Banner CTA quand on a des tx reelles mais pas de Mois type perso —
-          aide l'user a configurer son template sans bloquer la visualisation
-          de ses depenses reelles */}
-      {!isChildScope && !hasRefMonth && realSankeyData.nodes.length > 0 && (
-        <section className="card mon-cta-banner">
-          <div className="mon-cta-banner-icon"><Target size={18}/></div>
-          <div className="mon-cta-banner-body">
-            <strong>Créez votre mois type personnel</strong>
-            <span>Vos dépenses réelles sont déjà visibles. Ajoutez votre budget habituel pour savoir immédiatement où vous dépassez ou économisez.</span>
-          </div>
-          <button className="ds-btn primary" onClick={() => setShowEditor(true)}>
-            <Edit3 size={13}/> Créer mon mois type
-          </button>
-        </section>
-      )}
+      {/* ── Analyse avancée : 50/30/20, mois type saisi, flux (Sankey) ──
+           Repliée : utile pour creuser, inutile pour savoir où on en est. */}
+      {!isChildScope && (
+        <details className="mon-advanced">
+          <summary>
+            <span>Analyse avancée <small>· 50/30/20, mois type, flux du mois</small></span>
+          </summary>
+          <div className="mon-advanced-body">
+            <div className="mon-advanced-actions">
+              <button className="ds-btn" onClick={() => setShow5030(true)}>
+                <Target size={14}/> Détail 50 / 30 / 20
+              </button>
+              <button className="ds-btn" onClick={() => setShowEditor(true)}>
+                <Edit3 size={14}/> {hasRefMonth ? 'Modifier le mois type' : 'Créer un mois type'}
+              </button>
+            </div>
+            {fiftyThirtyTwenty && (fiftyThirtyTwenty.needs || fiftyThirtyTwenty.wants || fiftyThirtyTwenty.savings || fiftyThirtyTwenty.unclassified) > 0 && (
+              <FiftyThirtyTwentyStrip ftt={fiftyThirtyTwenty} onOpenDetails={() => setShow5030(true)} onOpenTransactions={onOpenTransactions} fmt={fmt}/>
+            )}
+            {/* ── Sankey duo : Mois type + Mois en cours ───────────────────
+                 Affiche si AU MOINS un des deux a des donnees (avant gardait
+                 uniquement si hasRefMonth -> bug user avec compte perso pas
+                 de mois type configure ne voyait rien). */}
+            {!isChildScope && (sankeyData.nodes.length > 0 || realSankeyData.nodes.length > 0) && (
+              <section className="mon-sankey-duo" data-reveal data-expanded={sankeyLayoutMode}>
+                <SankeyCard
+                  kind="type"
+                  eyebrow="Prévu"
+                  label="Mois type"
+                  subtitle="Ta projection mensuelle habituelle"
+                  data={sankeyData}
+                  totals={refTotals}
+                  isExpanded={expandedSankey.has('type')}
+                  isTeaser={!expandedSankey.has('type')}
+                  isCompact={sankeyLayoutMode === 'both'}
+                  onClick={() => toggleSankey('type')}
+                  onMaximize={() => setMaximizedSankey('type')}
+                  fmt={fmt}
+                  isNarrow={isNarrow}
+                  empty={sankeyData.nodes.length === 0}
+                />
+                <SankeyCard
+                  kind="real"
+                  eyebrow="Réel"
+                  label={monthHumanLabel(selectedMonth)}
+                  subtitle={isCurrentMonth ? 'Ce que vous avez dépensé ce mois-ci' : 'Ce que vous avez dépensé sur ce mois'}
+                  data={realSankeyData}
+                  totals={realTotals}
+                  isExpanded={expandedSankey.has('real')}
+                  isTeaser={!expandedSankey.has('real')}
+                  isCompact={sankeyLayoutMode === 'both'}
+                  onClick={() => toggleSankey('real')}
+                  onMaximize={() => setMaximizedSankey('real')}
+                  fmt={fmt}
+                  isNarrow={isNarrow}
+                  empty={realSankeyData.nodes.length === 0}
+                  deltaVs={refTotals.expense > 0 ? realTotals.expense - refTotals.expense : null}
+                />
+              </section>
+            )}
 
-      {/* ── Sankey duo : Mois type + Mois en cours ───────────────────
-           Affiche si AU MOINS un des deux a des donnees (avant gardait
-           uniquement si hasRefMonth -> bug user avec compte perso pas
-           de mois type configure ne voyait rien). */}
-      {!isChildScope && (sankeyData.nodes.length > 0 || realSankeyData.nodes.length > 0) && (
-        <section className="mon-sankey-duo" data-reveal data-expanded={sankeyLayoutMode}>
-          <SankeyCard
-            kind="type"
-            eyebrow="Prévu"
-            label="Mois type"
-            subtitle="Ta projection mensuelle habituelle"
-            data={sankeyData}
-            totals={refTotals}
-            isExpanded={expandedSankey.has('type')}
-            isTeaser={!expandedSankey.has('type')}
-            isCompact={sankeyLayoutMode === 'both'}
-            onClick={() => toggleSankey('type')}
-            onMaximize={() => setMaximizedSankey('type')}
-            fmt={fmt}
-            isNarrow={isNarrow}
-            empty={sankeyData.nodes.length === 0}
-          />
-          <SankeyCard
-            kind="real"
-            eyebrow="Réel"
-            label={monthHumanLabel(selectedMonth)}
-            subtitle={isCurrentMonth ? 'Ce que vous avez dépensé ce mois-ci' : 'Ce que vous avez dépensé sur ce mois'}
-            data={realSankeyData}
-            totals={realTotals}
-            isExpanded={expandedSankey.has('real')}
-            isTeaser={!expandedSankey.has('real')}
-            isCompact={sankeyLayoutMode === 'both'}
-            onClick={() => toggleSankey('real')}
-            onMaximize={() => setMaximizedSankey('real')}
-            fmt={fmt}
-            isNarrow={isNarrow}
-            empty={realSankeyData.nodes.length === 0}
-            deltaVs={refTotals.expense > 0 ? realTotals.expense - refTotals.expense : null}
-          />
-        </section>
+            {/* ── Comparaison par categorie — accordeon ─────────────────────
+                 Une ligne par categorie : Mois type vs Mois en cours + delta.
+                 Clic = deplie les transactions du mois pour cette categorie. */}
+            {/* Comparaison au mois type saisi : conservée, mais repliée — les
+                enveloppes ci-dessus (même périmètre que le réel) font foi. */}
+            {!isChildScope && hasRefMonth && (
+              <button type="button" className="mon-compare-toggle" onClick={() => setShowCompare(s => !s)} aria-expanded={showCompare}>
+                {showCompare ? 'Masquer la comparaison au mois type' : 'Comparer au mois type saisi'}
+              </button>
+            )}
+            {!isChildScope && hasRefMonth && showCompare && (
+              <MonthlyCompareTable
+                sections={parentGroupedSections}
+                monthTx={[...classifiedBudgetTx, ...(jointFunding.transactions || [])]}
+                fmt={fmt}
+                catFor={catFor}
+                expandedRows={expandedRows}
+                toggleRow={toggleRow}
+                selectedMonthLabel={monthHumanLabel(selectedMonth)}
+              />
+            )}
+
+          </div>
+        </details>
       )}
 
       {/* Modal plein écran Sankey — quand maximizedSankey set */}
@@ -990,28 +999,6 @@ export function Monthly({
           eyebrow={maximizedSankey === 'type' ? 'Prévu' : 'Réel'}
           fmt={fmt}
           onClose={() => setMaximizedSankey(null)}
-        />
-      )}
-
-      {/* ── Comparaison par categorie — accordeon ─────────────────────
-           Une ligne par categorie : Mois type vs Mois en cours + delta.
-           Clic = deplie les transactions du mois pour cette categorie. */}
-      {/* Comparaison au mois type saisi : conservée, mais repliée — les
-          enveloppes ci-dessus (même périmètre que le réel) font foi. */}
-      {!isChildScope && hasRefMonth && (
-        <button type="button" className="mon-compare-toggle" onClick={() => setShowCompare(s => !s)} aria-expanded={showCompare}>
-          {showCompare ? 'Masquer la comparaison au mois type' : 'Comparer au mois type saisi'}
-        </button>
-      )}
-      {!isChildScope && hasRefMonth && showCompare && (
-        <MonthlyCompareTable
-          sections={parentGroupedSections}
-          monthTx={[...classifiedBudgetTx, ...(jointFunding.transactions || [])]}
-          fmt={fmt}
-          catFor={catFor}
-          expandedRows={expandedRows}
-          toggleRow={toggleRow}
-          selectedMonthLabel={monthHumanLabel(selectedMonth)}
         />
       )}
 

@@ -72,6 +72,27 @@ const DCAView = lazy(() => import('./views/DCA.jsx').then(m => ({ default: m.DCA
 const SubscriptionsView = lazy(() => import('./views/Subscriptions.jsx').then(m => ({ default: m.SubscriptionsView })));
 const Projection = lazy(() => import('./views/Projection.jsx').then(m => ({ default: m.Projection })));
 const ImmoSimulator = lazy(() => import('./views/ImmoSimulator.jsx').then(m => ({ default: m.ImmoSimulator })));
+const CategoryAnalysis = lazy(() => import('./views/budget/CategoryAnalysis.jsx').then(m => ({ default: m.CategoryAnalysis })));
+
+// ── Structure « 4 onglets + profil » (refonte 2026-11-30) ─────────────────
+// Chaque vue appartient à l'une des 4 rubriques (ou au profil) : c'est ce qui
+// éclaire la navigation, et ce qui décide où vivent les anciennes pages
+// « Explorer » (Abonnements / Projection → Budget ; DCA / immo / impôts →
+// outils du Patrimoine).
+const NAV_SECTION = {
+  dashboard: 'home',
+  transactions: 'ops', import: 'ops',
+  monthly: 'budget', cashflow: 'budget', subscriptions: 'budget', projection: 'budget',
+  wealth: 'wealth', dca: 'wealth', immo: 'wealth', tax: 'wealth',
+  settings: 'profile', admin: 'profile',
+};
+const BUDGET_TABS = [
+  { view: 'monthly', label: 'Ce mois' },
+  { view: 'cashflow', label: 'Analyse' },
+  { view: 'subscriptions', label: 'Charges fixes' },
+  { view: 'projection', label: 'Prévisions' },
+];
+const WEALTH_TOOL_LABEL = { dca: 'Investissements programmés', immo: 'Simulateur immobilier', tax: 'Fiscalité' };
 
 // bankColor is now in utils.js (shared with Settings → Comptes avatars).
 
@@ -114,6 +135,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   };
   const initialHash = parseHash();
   const [view, setView] = useState(initialHash.view);
+  const navSection = NAV_SECTION[view] || 'home';
   // Page transitions GSAP : a chaque changement de view, le contenu fade-in
   // depuis y+12 / opacity 0. Respect prefers-reduced-motion (skip si actif).
   const contentRef = useRef(null);
@@ -3500,49 +3522,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             <div className="ws-brand-name">Yotori Finance</div>
           </button>
 
-          {/* Member filter — pills horizontales avec mini-avatars (C+D hybride).
-              Toujours visible, scale jusqu'à ~5 membres dans 256 px. */}
-          <div className="ws-member-filter">
-            <div className="ws-member-filter-label">{t('nav.filtered_on')}</div>
-            <div className="ws-member-pills" role="radiogroup" aria-label={t('nav.switch_member')}>
-              <button
-                type="button"
-                className={`ws-pill ws-pill--family ${activeMemberId === 'all' ? 'on' : ''}`}
-                onClick={() => setActiveMemberId('all')}
-                role="radio"
-                aria-checked={activeMemberId === 'all'}
-                title={t('nav.all_members')}
-              >
-                <span className="ws-pill-avatar"><Users size={10}/></span>
-                <span>{t('nav.family_view')}</span>
-              </button>
-              {members.map(m => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`ws-pill ${activeMemberId === m.id ? 'on' : ''}`}
-                  onClick={() => setActiveMemberId(m.id)}
-                  role="radio"
-                  aria-checked={activeMemberId === m.id}
-                  title={`${m.name} · ${m.role === 'child' ? t('nav.role_child') : t('nav.role_adult')}`}
-                >
-                  <span className="ws-pill-avatar" style={{ background: m.color }}>
-                    {m.name.charAt(0).toUpperCase()}
-                  </span>
-                  <span>{m.name}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className="ws-pill ws-pill--add"
-                onClick={() => setEditingMember({})}
-                title={t('nav.manage_members')}
-                aria-label={t('nav.manage_members')}
-              >
-                <Plus size={11}/>
-              </button>
-            </div>
-          </div>
+          {/* Le choix du périmètre (Famille / membres) vit désormais en tête
+              de page (.member-bar), visible à toutes les tailles d'écran. */}
 
           <nav className="ws-nav" aria-label="Navigation principale" ref={navRef}>
             <span className="ws-nav-indicator" ref={navIndicatorRef} aria-hidden="true"/>
@@ -3553,17 +3534,17 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
               <div className="ws-nav-section-items">
                 <a href="#/dashboard" title={t('nav.dashboard')}
                    onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('dashboard'); }}
-                   className={view === 'dashboard' ? 'on' : ''}>
+                   className={navSection === 'home' ? 'on' : ''}>
                   <Activity size={16}/> <span>{t('nav.dashboard')}</span>
                 </a>
                 <a href="#/transactions" title={t('nav.transactions')}
                    onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('transactions'); }}
-                   className={view === 'transactions' ? 'on' : ''}>
+                   className={navSection === 'ops' ? 'on' : ''}>
                   <BarChart3 size={16}/> <span>{t('nav.transactions')}</span>
                 </a>
                 <a href="#/monthly" title={t('nav.monthly')}
                    onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('monthly'); }}
-                   className={view === 'monthly' ? 'on' : ''}>
+                   className={navSection === 'budget' ? 'on' : ''}>
                   <Calendar size={16}/> <span>{t('nav.monthly')}</span>
                   {budgetsOverCount > 0 && (
                     <span className="ws-nav-dot" title={`${budgetsOverCount} budget(s) dépassé(s)`}>
@@ -3573,48 +3554,14 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
                 </a>
                 <a href="#/wealth" title={t('nav.wealth')}
                    onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('wealth'); }}
-                   className={view === 'wealth' ? 'on' : ''}>
+                   className={navSection === 'wealth' ? 'on' : ''}>
                   <Landmark size={16}/> <span>{t('nav.wealth')}</span>
                 </a>
               </div>
             </div>
 
-            {/* Fonctions avancées : présentes, mais hors du chemin principal. */}
-            <div className={`ws-nav-section ws-nav-section--secondary ${navCollapsed.explore ? 'is-collapsed' : ''}`}>
-              <button type="button" className="ws-nav-group ws-nav-group-toggle"
-                      onClick={() => toggleNavGroup('explore')} aria-expanded={!navCollapsed.explore}
-                      aria-controls="ws-nav-explore" aria-label="Explorer">
-                <span className="ws-nav-group-label">Explorer</span>
-                <ChevronDown size={13} className="ws-nav-group-chev"/>
-              </button>
-              <div className="ws-nav-section-items" id="ws-nav-explore">
-                <a href="#/subscriptions" title={t('nav.subscriptions')}
-                   onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('subscriptions'); }}
-                   className={view === 'subscriptions' ? 'on' : ''}>
-                  <Repeat size={16}/> <span>{t('nav.subscriptions')}</span>
-                </a>
-                <a href="#/projection" title={t('nav.projection')}
-                   onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('projection'); }}
-                   className={view === 'projection' ? 'on' : ''}>
-                  <LineChartIcon size={16}/> <span>{t('nav.projection')}</span>
-                </a>
-                <a href="#/dca" title={t('nav.dca')}
-                   onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('dca'); }}
-                   className={view === 'dca' ? 'on' : ''}>
-                  <TrendingUp size={16}/> <span>{t('nav.dca')}</span>
-                </a>
-                <a href="#/immo" title={t('nav.immo')}
-                   onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('immo'); }}
-                   className={view === 'immo' ? 'on' : ''}>
-                  <Home size={16}/> <span>{t('nav.immo')}</span>
-                </a>
-                <a href="#/tax" title={t('nav.tax')}
-                   onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('tax'); }}
-                   className={view === 'tax' ? 'on' : ''}>
-                  <Calculator size={16}/> <span>{t('nav.tax')}</span>
-                </a>
-              </div>
-            </div>
+            {/* Plus de section « Explorer » : Abonnements et Projection vivent
+                dans Budget, DCA / immo / impôts dans les outils du Patrimoine. */}
 
             <div className={`ws-nav-section ws-nav-section--accounts ${navCollapsed.accounts ? 'is-collapsed' : ''}`}>
               <button type="button" className="ws-nav-group ws-nav-group-toggle"
@@ -3649,25 +3596,17 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
               </div>
             </div>
 
-            <div className="ws-nav-section ws-nav-section--settings">
-              <div className="ws-nav-group">
-                <span className="ws-nav-group-label">{t('nav.group_config')}</span>
-              </div>
-              <div className="ws-nav-section-items">
-                <a href="#/settings" title={t('nav.settings')}
-                   onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('settings'); }}
-                   className={view === 'settings' ? 'on' : ''}>
-                  <Settings size={16}/> <span>{t('nav.settings')}</span>
-                </a>
-                {currentUser?.is_admin && (
-                  <a href="#/admin"
+            {currentUser?.is_admin && (
+              <div className="ws-nav-section ws-nav-section--settings">
+                <div className="ws-nav-section-items">
+                  <a href="#/admin" title="Admin"
                      onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return; e.preventDefault(); setView('admin'); }}
                      className={view === 'admin' ? 'on' : ''}>
                     <Lock size={16}/> <span>Admin</span>
                   </a>
-                )}
+                </div>
               </div>
-            </div>
+            )}
           </nav>
 
           {/* "Mes banques" section retiree 2026-05-21 — faisait doublon
@@ -3685,13 +3624,14 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
               </button>
             </div>
             {currentUser && (
+              /* L'avatar ouvre le PROFIL (tous les réglages au même endroit,
+                 déconnexion comprise) — modèle Revolut. */
               <button
-                className={`ws-user ${sidebarMenuOpen ? 'open' : ''}`}
-                onClick={() => setSidebarMenuOpen(o => !o)}
-                title={currentUser.email}
-                aria-label={`${currentUser.full_name || currentUser.email} · ${t('nav.settings')}`}
-                aria-expanded={sidebarMenuOpen}
-                aria-haspopup="menu"
+                className={`ws-user ${navSection === 'profile' ? 'open' : ''}`}
+                onClick={() => setView('settings')}
+                title={`${currentUser.email} · Profil et réglages`}
+                aria-label={`${currentUser.full_name || currentUser.email} · Profil et réglages`}
+                aria-current={navSection === 'profile' ? 'page' : undefined}
               >
                 <div className="ws-user-avatar">
                   {(currentUser.full_name || currentUser.email || '?')[0].toUpperCase()}
@@ -3701,33 +3641,11 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
                     {currentUser.full_name || currentUser.email.split('@')[0]}
                   </div>
                   <div className="ws-user-meta">
-                    <span className="ws-plan-badge">{currentUser.plan || 'Gratuit'}</span>
-                    <span className="ws-dsp2-badge" title="Open Banking DSP2 actif">DSP2</span>
+                    <span className="ws-plan-badge">Profil et réglages</span>
                   </div>
                 </div>
-                <ChevronUp size={13} className={`ws-user-chev ${sidebarMenuOpen ? 'open' : ''}`}/>
+                <ChevronRight size={13} className="ws-user-chev"/>
               </button>
-            )}
-            {sidebarMenuOpen && (
-              <>
-                <div className="ws-popover-overlay" onClick={() => setSidebarMenuOpen(false)}/>
-                <div className="ws-popover" role="menu">
-                  <div className="ws-popover-eyebrow">{currentUser?.email}</div>
-                  <button onClick={() => { setView('settings'); setSidebarMenuOpen(false); }} role="menuitem">
-                    <Settings size={14}/>
-                    <span>{t('nav.settings')}</span>
-                  </button>
-                  <div className="ws-popover-divider"/>
-                  <button
-                    onClick={() => { logout(); setSidebarMenuOpen(false); }}
-                    className="ws-popover-danger"
-                    role="menuitem"
-                  >
-                    <LogOut size={14}/>
-                    <span>{t('nav.logout') || 'Déconnexion'}</span>
-                  </button>
-                </div>
-              </>
             )}
           </div>
         </aside>
@@ -3752,14 +3670,22 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             </div>
           </header>
 
-          {members.length > 1 && (
+          {/* Périmètre (Famille / membres) en tête des 4 rubriques, à toutes
+              les tailles d'écran. « Famille » = tout le foyer, sauf en Budget
+              où il désigne le budget commun (compte joint) — on le dit. */}
+          {members.length > 1 && ['home', 'ops', 'budget', 'wealth'].includes(navSection) && (
             <div className="member-bar">
-              <div className="member-tabs">
-                <button className={`member-tab ${activeMemberId === 'all' ? 'active' : ''}`} onClick={() => setActiveMemberId('all')}>
+              <span className="member-bar-hint">
+                {activeMemberId === 'all'
+                  ? (navSection === 'budget' ? 'Famille : budget du compte commun' : 'Famille : tout le foyer')
+                  : 'Vue personnelle'}
+              </span>
+              <div className="member-tabs" role="radiogroup" aria-label="Périmètre affiché">
+                <button className={`member-tab ${activeMemberId === 'all' ? 'active' : ''}`} onClick={() => setActiveMemberId('all')} role="radio" aria-checked={activeMemberId === 'all'}>
                   <Users size={13}/> <span>Famille</span>
                 </button>
                 {members.map(m => (
-                  <button key={m.id} className={`member-tab ${activeMemberId === m.id ? 'active' : ''}`} onClick={() => setActiveMemberId(m.id)}>
+                  <button key={m.id} className={`member-tab ${activeMemberId === m.id ? 'active' : ''}`} onClick={() => setActiveMemberId(m.id)} role="radio" aria-checked={activeMemberId === m.id}>
                     <span className="member-avatar" style={{ background: m.color }}>{m.name.charAt(0).toUpperCase()}</span>
                     <span>{m.name}</span>
                     {m.role === 'child' && <span className="role-badge">enfant</span>}
@@ -3817,27 +3743,25 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             onOpenBankSettings={() => { setSettingsFocus('banks'); setView('settings'); }}
             setupSteps={setupSteps}
             onOpenSetup={(section) => { setSettingsFocus(section || 'overview'); setView('settings'); }}
+            categoryMonthly={categoryMonthly}
+            recentTransactions={activeMemberId === 'all' ? transactions : visibleTransactions}
+            recentTransferIds={activeMemberId === 'all' ? householdTransfers.ids : transferIds}
           />
         </>)}
-        {['monthly','cashflow'].includes(view) && (
+        {navSection === 'budget' && (
           <div className="monthly-hub">
-            <nav className="hub-tabs" aria-label="Budget et flux">
-              <button
-                type="button"
-                className={view === 'monthly' ? 'active' : ''}
-                aria-current={view === 'monthly' ? 'page' : undefined}
-                onClick={() => setView('monthly')}
-              >
-                <Calendar size={15}/> Budget mensuel
-              </button>
-              <button
-                type="button"
-                className={view === 'cashflow' ? 'active' : ''}
-                aria-current={view === 'cashflow' ? 'page' : undefined}
-                onClick={() => setView('cashflow')}
-              >
-                <Activity size={15}/> Flux d’argent
-              </button>
+            <nav className="hub-tabs" aria-label="Budget">
+              {BUDGET_TABS.map(tab => (
+                <button
+                  key={tab.view}
+                  type="button"
+                  className={view === tab.view ? 'active' : ''}
+                  aria-current={view === tab.view ? 'page' : undefined}
+                  onClick={() => setView(tab.view)}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </nav>
             {view === 'monthly' && (
               <Monthly
@@ -3861,6 +3785,15 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
               />
             )}
             {view === 'cashflow' && (
+              <CategoryAnalysis
+                categoryMonthly={categoryMonthly}
+                categories={categories}
+                transactions={visibleTransactions}
+                currentMonth={currentMonth}
+                fmt={fmt}
+              />
+            )}
+            {view === 'cashflow' && (
               <Cashflow
                 transactions={visibleTransactions} categories={categories} accounts={accounts}
                 memberShare={memberShare} fmt={fmt} currentMonth={currentMonth} transferIds={transferIds}
@@ -3868,6 +3801,35 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
                 incomeShiftSettings={incomeShiftSettings}
               />
             )}
+            {view === 'subscriptions' && (
+              <SubscriptionsView
+                /* Vue Famille = tout ce que paie le foyer (pas seulement le
+                   compte joint) : un Netflix réglé sur un compte perso reste
+                   un abonnement de la famille. */
+                transactions={activeMemberId === 'all' ? transactions : visibleTransactions} categories={categories} fmt={fmt}
+                transferIds={activeMemberId === 'all' ? householdTransfers.ids : transferIds}
+                onGoTransactions={() => setView('transactions')}
+              />
+            )}
+            {view === 'projection' && (
+              <Projection
+                accounts={accounts} accountBalances={accountBalances}
+                liabilities={liabilities} fixedCharges={fixedCharges}
+                dcaPlans={dcaPlans} plannedEvents={plannedEvents}
+                savePlannedEvent={savePlannedEvent} deletePlannedEvent={deletePlannedEvent}
+                categories={categories} members={members}
+                fmt={fmt} currentMonth={currentMonth}
+              />
+            )}
+          </div>
+        )}
+        {/* Outils du Patrimoine : retour explicite vers leur rubrique. */}
+        {WEALTH_TOOL_LABEL[view] && (
+          <div className="subpage-back">
+            <button type="button" onClick={() => setView('wealth')}>
+              <ChevronLeft size={15}/> Patrimoine
+            </button>
+            <span>{WEALTH_TOOL_LABEL[view]}</span>
           </div>
         )}
         {view === 'tax' && (
@@ -3880,26 +3842,6 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             accounts={accounts} members={members}
             dcaPlans={dcaPlans} onPlansChange={setDcaPlans}
             currentUserEmail={currentUser?.email}
-          />
-        )}
-        {view === 'subscriptions' && (
-          <SubscriptionsView
-            /* Vue Famille = tout ce que paie le foyer (pas seulement le
-               compte joint) : un Netflix réglé sur un compte perso reste
-               un abonnement de la famille. */
-            transactions={activeMemberId === 'all' ? transactions : visibleTransactions} categories={categories} fmt={fmt}
-            transferIds={activeMemberId === 'all' ? householdTransfers.ids : transferIds}
-            onGoTransactions={() => setView('transactions')}
-          />
-        )}
-        {view === 'projection' && (
-          <Projection
-            accounts={accounts} accountBalances={accountBalances}
-            liabilities={liabilities} fixedCharges={fixedCharges}
-            dcaPlans={dcaPlans} plannedEvents={plannedEvents}
-            savePlannedEvent={savePlannedEvent} deletePlannedEvent={deletePlannedEvent}
-            categories={categories} members={members}
-            fmt={fmt} currentMonth={currentMonth}
           />
         )}
         {view === 'immo' && (
@@ -3921,6 +3863,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             wealthHistory={wealthHistory}
             liquidWealth={liquidWealth}
             onOpenAddWizard={() => setShowAddAccount(true)}
+            onOpenTool={(tool) => setView(tool)}
             reload={reloadAll}
             seededNewItem={seededNewItem}
             onSeededConsumed={() => setSeededNewItem(null)}
@@ -3929,10 +3872,12 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
         )}
         {view === 'transactions' && (
           <Transactions
-            transactions={visibleTransactions} accounts={accounts} categories={categories}
+            /* Famille = tout le foyer : une seule liste, une seule boîte à
+               trier, pour toutes les opérations du ménage. */
+            transactions={activeMemberId === 'all' ? transactions : visibleTransactions} accounts={accounts} categories={categories}
             members={members} customRules={customRules}
             recurringIds={recurringIds} toggleRecurring={toggleRecurring}
-            transferIds={transferIds} setTransferOverride={setTransferOverride}
+            transferIds={activeMemberId === 'all' ? householdTransfers.ids : transferIds} setTransferOverride={setTransferOverride}
             lookThrough={lookThrough}
             onCategorizeGroup={categorizeMerchantGroup}
             updateCategory={updateTransactionCategory} updateTags={updateTransactionTags} deleteTransaction={deleteTransaction} createTransaction={createTransaction} fmt={fmt}
@@ -4000,6 +3945,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             demoMode={demoMode}
             initialFocus={settingsFocus}
             onConsumeInitialFocus={() => setSettingsFocus(null)}
+            onLogout={logout}
+            onOpenAdmin={currentUser?.is_admin ? () => setView('admin') : null}
           />
         )}
         {view === 'admin' && currentUser?.is_admin && (
@@ -4034,31 +3981,15 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
                       aria-label={t('actions.close')} title={t('actions.close')}><X size={18}/></button>
             </div>
             <nav className="sidebar-nav" style={{flex:1}}>
-              <div className="sidebar-section">Essentiel</div>
               {[
-                { v: 'dashboard', icon: <Activity size={16}/>, label: t('nav.dashboard') },
-                { v: 'transactions', icon: <ArrowUpDown size={16}/>, label: t('nav.transactions') },
-                { v: 'monthly',   icon: <Calendar size={16}/>,  label: t('nav.monthly'), badge: budgetsOverCount },
-                { v: 'wealth',    icon: <Landmark size={16}/>,  label: t('nav.wealth') },
-              ].map(({ v, icon, label, badge }) => (
+                { section: 'home', v: 'dashboard', icon: <Activity size={16}/>, label: t('nav.dashboard') },
+                { section: 'ops', v: 'transactions', icon: <ArrowUpDown size={16}/>, label: t('nav.transactions') },
+                { section: 'budget', v: 'monthly', icon: <Calendar size={16}/>, label: t('nav.monthly'), badge: budgetsOverCount },
+                { section: 'wealth', v: 'wealth', icon: <Landmark size={16}/>, label: t('nav.wealth') },
+                { section: 'profile', v: 'settings', icon: <Settings size={16}/>, label: 'Profil et réglages' },
+              ].map(({ section, v, icon, label, badge }) => (
                 <button key={v}
-                  className={view === v || (v === 'monthly' && ['monthly','cashflow'].includes(view)) ? 'active' : ''}
-                  onClick={() => { setView(v); setNavOpen(false); }}>
-                  {icon} <span>{label}</span>
-                  {badge > 0 && <span className="nav-alert-dot">{badge}</span>}
-                </button>
-              ))}
-              <div className="sidebar-section">Explorer</div>
-              {[
-                { v: 'subscriptions', icon: <Repeat size={16}/>, label: 'Abonnements' },
-                { v: 'projection', icon: <LineChartIcon size={16}/>, label: t('nav.projection') },
-                { v: 'dca', icon: <TrendingUp size={16}/>, label: t('nav.dca') },
-                { v: 'immo', icon: <Home size={16}/>, label: t('nav.immo') },
-                { v: 'tax',       icon: <Calculator size={16}/>, label: t('nav.tax') },
-                { v: 'settings',  icon: <Settings size={16}/>,  label: t('nav.settings') },
-              ].map(({ v, icon, label, badge }) => (
-                <button key={v}
-                  className={view === v || (v === 'monthly' && ['monthly','cashflow'].includes(view)) ? 'active' : ''}
+                  className={navSection === section ? 'active' : ''}
                   onClick={() => { setView(v); setNavOpen(false); }}>
                   {icon} <span>{label}</span>
                   {badge > 0 && <span className="nav-alert-dot">{badge}</span>}
@@ -4088,14 +4019,17 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
 
       {/* Mobile bottom nav (<768px) — fixed bottom bar, 5 items max */}
       <nav className="bottom-nav">
-        <button onClick={() => setView('dashboard')} className={view === 'dashboard' ? 'active' : ''}><Activity size={18}/> <span>{t('nav.dashboard')}</span></button>
-        <button onClick={() => setView('transactions')} className={view === 'transactions' ? 'active' : ''}><ArrowUpDown size={18}/> <span>{t('nav.transactionsShort')}</span></button>
-        <button onClick={() => setView('monthly')} className={['monthly','cashflow'].includes(view) ? 'active' : ''}>
+        <button onClick={() => setView('dashboard')} className={navSection === 'home' ? 'active' : ''}><Activity size={18}/> <span>{t('nav.dashboard')}</span></button>
+        <button onClick={() => setView('transactions')} className={navSection === 'ops' ? 'active' : ''}><ArrowUpDown size={18}/> <span>{t('nav.transactionsShort')}</span></button>
+        <button onClick={() => setView('monthly')} className={navSection === 'budget' ? 'active' : ''}>
           <Calendar size={18}/> <span>{t('nav.monthlyShort')}</span>
           {budgetsOverCount > 0 && <span className="nav-alert-dot">{budgetsOverCount}</span>}
         </button>
-        <button onClick={() => setView('wealth')} className={view === 'wealth' ? 'active' : ''}><Landmark size={18}/> <span>{t('nav.wealth')}</span></button>
-        <button onClick={() => setView('settings')} className={view === 'settings' ? 'active' : ''}><Settings size={18}/> <span>{t('nav.settings')}</span></button>
+        <button onClick={() => setView('wealth')} className={navSection === 'wealth' ? 'active' : ''}><Landmark size={18}/> <span>{t('nav.wealth')}</span></button>
+        <button onClick={() => setView('settings')} className={navSection === 'profile' ? 'active' : ''} aria-label="Profil et réglages">
+          <span className="bottom-nav-avatar" aria-hidden="true">{(currentUser?.full_name || currentUser?.email || 'P')[0].toUpperCase()}</span>
+          <span>Profil</span>
+        </button>
       </nav>
 
       {editingMember && (

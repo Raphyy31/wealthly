@@ -8,6 +8,10 @@ describe('merchantKey', () => {
     expect(merchantKey(tx('a', 'CB UBER TRIP 12/11', { payeeId: 'p1' }))).toBe('payee:p1');
   });
 
+  test('un libellé de carte avec étoiles et numéro donne le marchand', () => {
+    expect(merchantKey(tx('a', 'CB REVOLUT**4821 DUBLIN'))).toBe('m:REVOLUT');
+  });
+
   test('deux libellés bancaires du même marchand partagent la clé', () => {
     expect(merchantKey(tx('a', 'PAIEMENT PAR CARTE X1234 UBER TRIP 12/11'))).toBe(merchantKey(tx('b', 'UBER *TRIP HELP.UBER.COM')));
   });
