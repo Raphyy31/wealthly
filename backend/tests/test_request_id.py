@@ -28,3 +28,13 @@ def test_db_error_classifier_never_leaks_raw_message():
     assert _classify_db_error(Exception('FATAL: password authentication failed for user "x"')) == "wrong_password"
     assert _classify_db_error(Exception("FATAL: remaining connection slots are reserved")) == "too_many_connections"
     assert _classify_db_error(Exception("something odd at host db.secret.example")) == "error"
+
+
+def test_db_error_message_is_masked():
+    from app.main import _sanitize_db_message
+    raw = ('(psycopg2.OperationalError) connection to server at "aws-0-eu-west-3.pooler.supabase.com" '
+           '(52.47.1.2), port 6543 failed: FATAL:  (ENOTFOUND) tenant/user postgres.abcdefghijkl not found\n'
+           '(Background on this error at: https://sqlalche.me/e/20/e3q8)')
+    out = _sanitize_db_message(Exception(raw))
+    assert "supabase.com" not in out and "52.47" not in out and "abcdefghijkl" not in out
+    assert "not found" in out and "6543" in out

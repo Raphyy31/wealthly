@@ -553,12 +553,33 @@ _DB_ERROR_PATTERNS = (
 
 def _classify_db_error(exc: Exception) -> str:
     text_ = str(exc).lower()
+    if "tenant/user" in text_ and "not found" in text_:
+        return "supabase_paused_or_wrong_project"
+    if "max client" in text_:
+        return "too_many_connections"
     for needle, code in _DB_ERROR_PATTERNS:
         if needle in text_:
             return code
+    if "authentication failed" in text_ or "server_login_retry" in text_:
+        return "wrong_password"
+    if "network is unreachable" in text_:
+        return "network_unreachable"
     if "does not exist" in text_:
         return "missing_role_database_or_table"
     return "error"
+
+
+def _sanitize_db_message(exc: Exception) -> str:
+    """Message d'erreur Postgres sans hôte, IP, utilisateur ni requête."""
+    import re as _re
+    msg = str(exc).split("[SQL:")[0].split("(Background on this error")[0]
+    msg = _re.sub(r'"[^"]*"', '"…"', msg)
+    msg = _re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<ip>", msg)
+    msg = _re.sub(r"\([0-9a-fA-F:]{3,}\)", "(<ip>)", msg)
+    msg = _re.sub(r"\b[\w-]+(?:\.[\w-]+){2,}\b", "<host>", msg)
+    msg = _re.sub(r"\bpostgres\.[A-Za-z0-9]+", "postgres.<ref>", msg)
+    msg = _re.sub(r"\b(user|role|database)\s+\S+", r"\1 <…>", msg, flags=_re.I)
+    return " ".join(msg.split())[:300]
 
 
 @app.get("/health/db", tags=["meta"])
@@ -569,13 +590,14 @@ def health_db():
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
             conn.execute(text("SELECT 1 FROM users LIMIT 1"))
-        status = "ok"
-        error_class = None
+        status, error_class, hint = "ok", None, None
     except Exception as exc:  # diagnostic : on classe, on ne relance pas
         status = _classify_db_error(exc)
         error_class = type(exc).__name__
+        hint = _sanitize_db_message(exc)
         logger.error("[health/db] %s (%s): %s", status, error_class, exc)
-    return {"db": status, "error_class": error_class, "ms": int((_time.monotonic() - t0) * 1000)}
+    return {"db": status, "error_class": error_class, "hint": hint,
+            "ms": int((_time.monotonic() - t0) * 1000)}
 
 # Mount all routers
 app.include_router(auth.router)
