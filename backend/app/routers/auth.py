@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User, Household, Category, PasswordResetToken
-from app.rate_limit import limiter
+from app.rate_limit import client_ip, limiter
 from app.schemas import (
     UserCreate, UserLogin, Token, UserOut,
     ForgotPasswordRequest, ResetPasswordRequest, ChangePasswordRequest, MessageOut,
@@ -52,47 +52,8 @@ def _hash_reset_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _client_ip(request: Request) -> str | None:
-    """Extract the real client IP.
-
-    Railway's proxy appends the client IP to X-Forwarded-For as the LAST
-    entry before its own proxy IP. We use the second-to-last entry when
-    there are multiple hops, or the first entry when there is only one.
-
-    Using xff[0] (the first entry) is spoofable: an attacker can send
-    X-Forwarded-For: fake_ip, and the proxy will prepend it.
-    Using xff[-1] is safer but gives the proxy's own IP when behind Railway.
-    Using xff[-2] (penultimate) gives the true client IP behind Railway.
-    Fallback to request.client.host (direct connection IP) if XFF is absent.
-
-    sec-audit 2026-05-19: changed from [0] (spoofable) to [-2] or [-1].
-    """
-    import ipaddress
-    direct = request.client.host if request.client else None
-    candidate = None
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        hops = [h.strip() for h in xff.split(",") if h.strip()]
-        # On fait confiance aux N derniers hops (proxies Railway). Le vrai client
-        # est juste avant : index len-1-N. Ce qu'un attaquant injecte est à
-        # gauche de cette position → non spoofable si TRUSTED_PROXY_HOPS est juste.
-        n = max(0, int(getattr(settings, "TRUSTED_PROXY_HOPS", 1) or 1))
-        idx = len(hops) - 1 - n
-        if 0 <= idx < len(hops):
-            candidate = hops[idx]
-        elif hops:
-            candidate = hops[-1]
-    # Valide : si ce n'est pas une IP plausible (injection), on retombe sur l'IP
-    # de la connexion directe (le proxy) — non spoofable.
-    for val in (candidate, direct):
-        if not val:
-            continue
-        try:
-            ipaddress.ip_address(val)
-            return val
-        except ValueError:
-            continue
-    return direct
+# Extraction de l'IP client : partagée avec le rate limiter (app/rate_limit.py).
+_client_ip = client_ip
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
