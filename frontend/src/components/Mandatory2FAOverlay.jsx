@@ -12,6 +12,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Shield, Loader2 } from 'lucide-react';
 import * as api from '../api.js';
+import { qrSvgDataUrl } from '../lib/qr.js';
 
 export function Mandatory2FAOverlay({ onComplete, onSkip, onLogoutEscape }) {
   const [step, setStep] = useState('loading');   // loading | scan | done | error
@@ -82,13 +83,18 @@ export function Mandatory2FAOverlay({ onComplete, onSkip, onLogoutEscape }) {
     }
   };
 
-  const qrSrc = uri
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(uri)}`
-    : '';
+  const qrSrc = qrSvgDataUrl(uri);
 
   return (
     <div className="mandatory-2fa-overlay">
       <div className="mandatory-2fa-card">
+        {/* Toujours visible sans défiler : avant, « Configurer plus tard » était
+            sous le formulaire, hors écran sur un portable de 13". */}
+        {onSkip && step !== 'done' && (
+          <button type="button" className="mandatory-2fa-skip-top" onClick={onSkip}>
+            Plus tard
+          </button>
+        )}
         <div className="mandatory-2fa-header">
           <div className="mandatory-2fa-icon"><Shield size={28}/></div>
           <h2 className="mandatory-2fa-title">
@@ -220,6 +226,7 @@ const CSS = `
   overflow-y: auto;
 }
 .mandatory-2fa-card {
+  position: relative;
   background: var(--bg-elev);
   border: 1px solid var(--border-strong);
   border-radius: 16px;
@@ -378,6 +385,15 @@ const CSS = `
   font: 600 13px/1 'Geist', sans-serif;
   cursor: pointer;
 }
+.mandatory-2fa-skip-top {
+  position: absolute; top: 14px; right: 14px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--bg-sunk); color: var(--ink-2);
+  border: 1px solid var(--border); cursor: pointer;
+  font: 500 13px/1 var(--font-sans);
+}
+.mandatory-2fa-skip-top:hover { color: var(--ink); border-color: var(--border-strong); }
+.mandatory-2fa-skip-top:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .mandatory-2fa-later:hover { background: var(--bg-hover, #F1EFE8); border-color: var(--border-strong, #D2CEC0); }
 .mandatory-2fa-escape-link {
   background: none;
@@ -409,6 +425,7 @@ const CSS = `
   text-align: center;
   padding: 20px;
 }
+.mandatory-2fa-error-block .mandatory-2fa-submit { width: 100%; padding: 0 16px; }
 .mandatory-2fa-error-block p {
   color: var(--negative);
   margin: 0 0 16px;

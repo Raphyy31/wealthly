@@ -24,8 +24,11 @@ function pickInitialLang() {
     if (saved && SUPPORTED.includes(saved)) return saved;
   } catch {}
   // Fall back to the browser language if it's one we support, otherwise FR.
-  const browser = (navigator.language || 'fr').slice(0, 2).toLowerCase();
-  return SUPPORTED.includes(browser) ? browser : 'fr';
+  // Français par défaut, quelle que soit la langue du navigateur : la
+  // traduction anglaise ne couvre qu'une partie de l'interface, et un
+  // téléphone réglé en anglais affichait un mélange FR/EN. L'anglais reste
+  // disponible via le bouton de langue (choix mémorisé ci-dessus).
+  return 'fr';
 }
 
 i18n

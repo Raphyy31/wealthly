@@ -43,7 +43,7 @@ export function TotpDisableModal({ onClose }) {
               type="text" inputMode="numeric" maxLength={6}
               className="ds-input" placeholder="123456"
               value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
-              style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.2em' }}
+              style={{ fontFamily: "'Geist Mono', ui-monospace, monospace", letterSpacing: '0.2em' }}
             />
             {error && <div className="ds-input-help is-error" style={{ marginTop: 8 }}>{error}</div>}
           </div>

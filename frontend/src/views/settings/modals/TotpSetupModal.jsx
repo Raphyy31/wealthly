@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import * as api from '../../../api.js';
 import { ResponsiveModal } from '../../../components/ui/ResponsiveModal.jsx';
+import { qrSvgDataUrl } from '../../../lib/qr.js';
 
 export function TotpSetupModal({ onClose }) {
   const [step, setStep] = useState('loading');  // loading → scan → verify → done
@@ -47,9 +48,7 @@ export function TotpSetupModal({ onClose }) {
     }
   };
 
-  const qrSrc = uri
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(uri)}`
-    : '';
+  const qrSrc = qrSvgDataUrl(uri);
 
   return (
     <ResponsiveModal open={true} onClose={onClose}>
@@ -74,7 +73,7 @@ export function TotpSetupModal({ onClose }) {
               <div style={{ marginBottom: 16 }}>
                 <div className="ds-input-label">Code manuel (si pas de QR)</div>
                 <div style={{
-                  fontFamily: 'var(--font-mono)', fontSize: 14, color: 'var(--ink-2)',
+                  fontFamily: "'Geist Mono', ui-monospace, monospace", fontSize: 14, color: 'var(--ink-2)',
                   background: 'var(--bg-sunk)', padding: 10, borderRadius: 6,
                   letterSpacing: '0.08em', wordBreak: 'break-all',
                 }}>{secret}</div>
@@ -87,7 +86,7 @@ export function TotpSetupModal({ onClose }) {
                   className="ds-input" placeholder="123456"
                   value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
                   autoFocus
-                  style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.2em', textAlign: 'center' }}
+                  style={{ fontFamily: "'Geist Mono', ui-monospace, monospace", letterSpacing: '0.2em', textAlign: 'center' }}
                 />
                 {error && <div className="ds-input-help is-error" style={{ marginTop: 8 }}>{error}</div>}
                 <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>

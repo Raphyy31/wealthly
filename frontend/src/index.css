@@ -28,7 +28,7 @@
   --color-w-border-strong: #D1D6CC;
   --color-w-text: #0C0F0B;
   --color-w-muted: #545B4F;
-  --color-w-faint: #878E7C;
+  --color-w-faint: #687062;
   --color-w-accent: #0E7C56;
   --color-w-accent-hover: #0A5E41;
   --color-w-accent-2: #0A5E41;
@@ -73,7 +73,7 @@
   /* Ink — quasi-noir froid */
   --ink:        #0C0F0B;
   --ink-2:      #545B4F;
-  --ink-3:      #878E7C;
+  --ink-3:      #687062; /* audit 2026-12 : 3,2:1 → 4,9:1 (AA) */
   --ink-mute:   #AEB4A6;
 
   /* Accent — bleu électrique (CTA, data principale, liens) */
@@ -255,7 +255,7 @@
 
   --ink:        #ECF1E9;
   --ink-2:      #A4AE9F;
-  --ink-3:      #727D6E;
+  --ink-3:      #848F80; /* audit 2026-12 : 3,9:1 → 4,9:1 sur carte */
   --ink-mute:   #4C544A;
 
   --accent:       #41D49B;
@@ -1015,23 +1015,26 @@ html, body {
               box-shadow 220ms ease,
               padding 220ms ease;
 }
-.ws-sidebar:hover {
+.ws-sidebar:is(:hover, .is-pinned) {
   width: 240px;
   padding: 14px 10px;
   overflow-y: auto;
   box-shadow: 6px 0 24px -6px color-mix(in srgb, var(--ink) 14%, transparent);
 }
 .app-shell { margin-left: 64px; }
+/* Grand écran : barre déployée en permanence, sans ombre de survol. */
+.ws-sidebar.is-pinned { width: 236px; padding: 14px 10px; overflow-y: auto; box-shadow: none; transition: none; }
+.app-shell.is-pinned { margin-left: 236px; }
 
 /* ── Tout ce qui contient du TEXTE → caché en collapsed, visible en hover ── */
 
 /* Brand wordmark */
 .ws-brand-name { display: none; }
-.ws-sidebar:hover .ws-brand-name { display: inline; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-brand-name { display: inline; }
 
 /* Member filter complet (pills AG/AM…) → masqué tant que collapsed */
 .ws-member-filter { display: none; }
-.ws-sidebar:hover .ws-member-filter {
+.ws-sidebar:is(:hover, .is-pinned) .ws-member-filter {
   display: block;
   padding: 4px 4px 6px;
   border-bottom: 1px dotted var(--border);
@@ -1041,25 +1044,25 @@ html, body {
 /* Labels de groupe nav + CTA */
 .ws-nav-group-label,
 .ws-nav-group-cta { display: none; }
-.ws-sidebar:hover .ws-nav-group-label,
-.ws-sidebar:hover .ws-nav-group-cta { display: inline-flex; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav-group-label,
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav-group-cta { display: inline-flex; }
 /* Le wrapper du groupe garde un petit espacement vertical en collapsed */
 .ws-nav-group { min-height: 0; padding: 4px 0 0; }
-.ws-sidebar:hover .ws-nav-group { padding: 0; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav-group { padding: 0; }
 
 /* Texte des items nav (icônes restent visibles) — garde le badge .ws-nav-dot */
 .ws-nav button > span:not(.ws-nav-dot),
 .ws-nav a > span:not(.ws-nav-dot) { display: none; }
-.ws-sidebar:hover .ws-nav button > span:not(.ws-nav-dot),
-.ws-sidebar:hover .ws-nav a > span:not(.ws-nav-dot) { display: inline; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav button > span:not(.ws-nav-dot),
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav a > span:not(.ws-nav-dot) { display: inline; }
 
 /* Nav items centrés sur l'icône en collapsed */
 .ws-nav button, .ws-nav a {
   padding: 9px 0;
   justify-content: center;
 }
-.ws-sidebar:hover .ws-nav button,
-.ws-sidebar:hover .ws-nav a {
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav button,
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav a {
   padding: 7px 10px;
   justify-content: flex-start;
 }
@@ -1067,20 +1070,20 @@ html, body {
 /* Comptes — texte nom + solde masqué (avatars uniquement) */
 .ws-account-name,
 .ws-account-balance { display: none; }
-.ws-sidebar:hover .ws-account-name,
-.ws-sidebar:hover .ws-account-balance { display: block; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-account-name,
+.ws-sidebar:is(:hover, .is-pinned) .ws-account-balance { display: block; }
 
 /* Ligne user — avatar seul, info masquée */
 .ws-user-info,
 .ws-user-chev { display: none; }
-.ws-sidebar:hover .ws-user-info,
-.ws-sidebar:hover .ws-user-chev { display: flex; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-user-info { display: block; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-user-chev { display: flex; }
 
 /* Footer actions (thème, langue, devise, masquer montants) → masqués en
    collapsed, répartis uniformément en expansion (cloche d'alertes retirée
    2026-06-30 → footer plus aéré). */
 .ws-foot-actions { display: none; }
-.ws-sidebar:hover .ws-foot-actions {
+.ws-sidebar:is(:hover, .is-pinned) .ws-foot-actions {
   display: flex; gap: 6px; flex-wrap: nowrap;
   justify-content: space-between; width: 100%;
 }
@@ -1430,22 +1433,22 @@ html, body {
 /* Repli effectif UNIQUEMENT en mode déployé (hover) : une section repliée
    masque ses items. En rail réduit, toutes les icônes restent visibles,
    séparées par le header (gap) → navigation claire au petit format. */
-.ws-sidebar:hover .ws-nav-section.is-collapsed .ws-nav-section-items { display: none; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav-section.is-collapsed .ws-nav-section-items { display: none; }
 /* Rail fermé : les comptes n'apparaissent qu'à l'ouverture, mais TOUTES les
    rubriques restent atteignables en icônes (2026-11-30 : 5 rubriques sur 9 —
    Abonnements, Projection, Investissements, Simulateur, Fiscalité — étaient
    invisibles sans survol, et la page active n'était plus repérable). Les
    outils sont séparés des quatre intentions principales par un filet. */
-.ws-sidebar:not(:hover) .ws-nav-section--accounts { display: none; }
-.ws-sidebar:not(:hover) .ws-nav-section--secondary .ws-nav-group-toggle { display: none; }
-.ws-sidebar:not(:hover) .ws-nav-section--secondary {
+.ws-sidebar:not(:hover, .is-pinned) .ws-nav-section--accounts { display: none; }
+.ws-sidebar:not(:hover, .is-pinned) .ws-nav-section--secondary .ws-nav-group-toggle { display: none; }
+.ws-sidebar:not(:hover, .is-pinned) .ws-nav-section--secondary {
   margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
 }
 /* Chevron caché en rail (pas de label lisible de toute façon) */
 .ws-nav-group-chev { display: none; }
-.ws-sidebar:hover .ws-nav-group-chev { display: block; }
+.ws-sidebar:is(:hover, .is-pinned) .ws-nav-group-chev { display: block; }
 
 .ws-nav-group--with-cta {
   justify-content: space-between;
@@ -1611,7 +1614,7 @@ html, body {
   display: flex; flex-direction: column; gap: 8px;
   position: relative;
 }
-.ws-foot-actions { display: flex; gap: 6px; justify-content: space-between; width: 100%; }
+.ws-foot-actions { gap: 6px; justify-content: space-between; width: 100%; }
 .ws-user {
   display: flex; align-items: center; gap: 10px;
   width: 100%;
@@ -1701,6 +1704,9 @@ html, body {
 
 @media (max-width: 1024px) {
   .ws-sidebar { display: none; }
+  /* La barre latérale est masquée : sans ça, toute l'app restait décalée de
+     64 px et le bord droit des pages était coupé sur mobile. */
+  .app-shell { margin-left: 0; }
 }
 
 /* Périmètre (Famille / membres) : en tête des 4 rubriques, à toutes les
@@ -5910,3 +5916,92 @@ html, body {
 .profile-row-chev { color: var(--ink-3); }
 .profile-row--danger strong { color: var(--negative); }
 .profile-row--danger .profile-row-icon { color: var(--negative); background: color-mix(in srgb, var(--negative) 9%, transparent); }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Lisibilité — audit 2026-12
+   1. Chiffres et étiquettes de l'app en Geist (chiffres tabulaires) : le mono
+      partout (montants, en-têtes « ÉVOLUTION · PATRIMOINE ») donnait un
+      aspect « terminal » daté. Le mono reste pour les vrais codes (2FA, IBAN
+      dans les modales), qui ne vivent pas dans .app-shell.
+   2. Plus aucun texte d'interface sous 11 px (badges, étiquettes, kickers).
+   3. Étiquettes en capitales moins espacées (l'espacement était calibré
+      pour le mono).
+   ═══════════════════════════════════════════════════════════════════════════ */
+.app-shell, .modal-backdrop, .modal, .rm-vaul-content { --font-mono: var(--font-sans); }
+.app-shell .num,
+.app-shell .ds-hero-num { font-variant-numeric: tabular-nums; }
+.app-shell .ds-hero-num { letter-spacing: -0.03em; }
+
+.app-shell :is(.ds-micro, .alloc-total-cap, .action-center-kicker, .wealth-net-kicker,
+  .wealth-alloc-mini-label, .mon-sankey-card-eyebrow, .hero-chart-cap, .mon-kpi-delta,
+  .tx-period-stat-label, .dash-eyebrow-label, .ws-nav-group-label) {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.app-shell .tx-period-stat-label { font-size: 11.5px; }
+.app-shell :is(.badge, .ws-plan-badge, .wc-cap-bar-label, .wealth-hero-spark-hint, .sync-badge) {
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+.app-shell :is(.role-badge, .tx-needs-review-badge) { font-size: 10.5px; letter-spacing: 0.02em; }
+.app-shell .wc-card-item-delta { font-size: 11.5px; }
+.demo-banner-pill { font-size: 11px; }
+
+/* Bandeau démo : la barre latérale est en position fixe et masquait le
+   début du bandeau (pastille DÉMO + texte coupés). On le décale de la
+   largeur de la barre (rail 64px, ou 236px quand elle est épinglée). */
+@media (min-width: 1025px) {
+  .app > .demo-banner { margin-left: 64px; }
+  .app:has(> .app-shell.is-pinned) > .demo-banner { margin-left: 236px; }
+}
+
+/* Ligne utilisateur : nom au-dessus, « Profil et réglages » en simple
+   sous-titre (c'était une pastille en capitales qui passait sur 2 lignes). */
+.ws-user-meta .ws-plan-badge {
+  font: 400 11.5px/1.2 var(--font-sans);
+  text-transform: none; letter-spacing: 0;
+  color: var(--ink-3); background: none; padding: 0;
+}
+
+/* Bandeau banque de l'Accueil (BankCta.jsx) */
+.bank-cta {
+  position: relative;
+  display: flex; align-items: center; gap: 16px;
+  margin: 0 0 18px;
+  padding: 16px 44px 16px 18px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: var(--radius-lg, 12px);
+}
+.bank-cta--warn {
+  background: color-mix(in srgb, var(--warning) 12%, var(--bg-elev));
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  padding-right: 18px;
+}
+.bank-cta-ic {
+  flex: none; width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: var(--bg-elev); color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.bank-cta--warn .bank-cta-ic { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 30%, transparent); }
+.bank-cta-body { flex: 1; min-width: 0; }
+.bank-cta-title { font: 600 15px/1.3 var(--font-sans); color: var(--ink); }
+.bank-cta-text { margin: 3px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.bank-cta-actions { display: flex; gap: 8px; flex-wrap: wrap; flex: none; }
+.bank-cta-actions .ds-btn { display: inline-flex; align-items: center; gap: 6px; }
+.bank-cta-close {
+  position: absolute; top: 10px; right: 10px;
+  width: 26px; height: 26px; border-radius: 6px;
+  display: grid; place-items: center;
+  border: none; background: transparent; color: var(--ink-3); cursor: pointer;
+}
+.bank-cta-close:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.bank-cta-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .bank-cta { flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+  .bank-cta-body { flex-basis: calc(100% - 56px); }
+  .bank-cta-actions { width: 100%; }
+  .bank-cta-actions .ds-btn { flex: 1; justify-content: center; }
+}

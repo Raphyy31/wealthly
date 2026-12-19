@@ -549,6 +549,7 @@ export const formatCurrency = (amount, options = {}) => {
   const { compact = false, sign = false, currency = 'EUR', abbr = false } = options;
   const locale = CURRENCY_LOCALE[currency] || 'fr-FR';
   if (amount == null || !Number.isFinite(amount)) return '—';
+  if (Math.abs(amount) < 0.005) amount = 0; // jamais « -0,00 € »
   // signDisplay: 'exceptZero' → "+1 234,56 €" pour positifs, "-1 234,56 €" pour
   // négatifs, sans préfixe pour 0. Garantit que le sign est rendu dans le
   // même Intl style (U+002D pour fr-FR, pas un mix hyphen/minus).
@@ -619,6 +620,7 @@ export const formatCompact = (amount, currency = 'EUR') => {
 export const fmtAmount = (value, mode = 'hero', options = {}) => {
   const { currency = 'EUR' } = options;
   if (value == null || !Number.isFinite(value)) return '—';
+  if (Math.abs(value) < 0.005) value = 0; // jamais « -0,00 € »
   const locale = CURRENCY_LOCALE[currency] || 'fr-FR';
 
   if (mode === 'hero') {

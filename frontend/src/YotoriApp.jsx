@@ -58,6 +58,7 @@ import { detectDuplicates } from './utils/duplicateDetector.js';
 import { DuplicateMergeModal } from './components/DuplicateMergeModal.jsx';
 import { gsap } from './utils/gsapSetup.js';
 import { useWealthItems } from './hooks/useWealthItems.js';
+import { useIsNarrow } from './hooks/useIsNarrow.js';
 
 const TaxSimulator = lazy(() => import('./TaxSimulator.jsx'));
 const Dashboard = lazy(() => import('./views/Dashboard.jsx').then(m => ({ default: m.Dashboard })));
@@ -135,6 +136,9 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   };
   const initialHash = parseHash();
   const [view, setView] = useState(initialHash.view);
+  // Barre latérale déployée en permanence sur grand écran (lisibilité : avant,
+  // 4 icônes sans libellé ; il fallait survoler pour savoir où aller).
+  const sidebarPinned = !useIsNarrow(1279);
   const navSection = NAV_SECTION[view] || 'home';
   // Page transitions GSAP : a chaque changement de view, le contenu fade-in
   // depuis y+12 / opacity 0. Respect prefers-reduced-motion (skip si actif).
@@ -3512,9 +3516,11 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
         </div>
       )}
 
-      <div className="app-shell">
-        {/* Desktop sidebar (â‰¥1024px) — Yotori Finance v3 handoff spec */}
-        <aside className="ws-sidebar">
+      <div className={`app-shell ${sidebarPinned ? 'is-pinned' : ''}`}>
+        {/* Desktop sidebar (≥1025px). Sur grand écran (≥1280px) elle reste
+            déployée avec ses libellés ; entre 1025 et 1279px c'est un rail
+            d'icônes qui se déploie au survol. */}
+        <aside className={`ws-sidebar ${sidebarPinned ? 'is-pinned' : ''}`}>
 
           {/* Brand block — identité app fixe, séparée du filtre membre */}
           <button type="button" className="ws-brand-row" onClick={() => setView('dashboard')} aria-label={t('nav.dashboard')}>
@@ -3743,6 +3749,9 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             onOpenBankSettings={() => { setSettingsFocus('banks'); setView('settings'); }}
             setupSteps={setupSteps}
             onOpenSetup={(section) => { setSettingsFocus(section || 'overview'); setView('settings'); }}
+            showBankCta={!demoMode}
+            onConnectBank={() => setShowBankConnect(true)}
+            onImportCsv={() => setView('import')}
             categoryMonthly={categoryMonthly}
             recentTransactions={activeMemberId === 'all' ? transactions : visibleTransactions}
             recentTransferIds={activeMemberId === 'all' ? householdTransfers.ids : transferIds}

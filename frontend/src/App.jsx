@@ -124,7 +124,14 @@ export default function App() {
         }
         // me est null/sans id → session réellement invalide.
       } catch (e) {
-        // 401 / réseau → unauthed (vraie invalidation, pas un simple délai).
+        // Seul un 401 prouve que la session est invalide. Un 429 (trop de
+        // requêtes), un 5xx (base en pause, déploiement) ou une coupure réseau
+        // ne disent rien de la session : avec un cache utilisateur, on reste
+        // connecté (comme pour le timeout) au lieu d'éjecter vers la landing.
+        if (e?.status !== 401) {
+          setAuthState('authed');
+          return;
+        }
       }
       setAuthState('unauthed');
     })();

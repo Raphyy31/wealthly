@@ -182,5 +182,5 @@ const AI_PLANNER_CSS = `
 .ai-planner-confirm { align-self:flex-start; }
 .ai-planner-loan { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; padding:11px; border:1px solid var(--border); border-radius:11px; background:var(--bg-elev); }
 .ai-planner-loan label { display:flex; flex-direction:column; gap:4px; color:var(--ink-2); font-size:11.5px; }
-@media (max-width: 680px) { .ai-planner-input-row { flex-direction:column; } .ai-planner-input-row .ds-btn { width:100%; justify-content:center; } .ai-planner-event > label { flex:1; min-width:130px; } }
+@media (max-width: 680px) { .ai-planner-input-row { flex-direction:column; align-items:stretch; } .ai-planner-input-row textarea { width:100%; flex:none; } .ai-planner-input-row .ds-btn { width:100%; justify-content:center; } .ai-planner-event > label { flex:1; min-width:130px; } }
 `;

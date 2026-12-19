@@ -1366,27 +1366,26 @@ export function Transactions({ transactions, accounts, categories, members = [],
           <div className="tx-period-summary">
             <div className="tx-period-summary-head">
               <span className="tx-period-summary-label">Total sur {monthLabel}</span>
-              <span className="tx-period-summary-count">{filtered.length} tx</span>
             </div>
             <div className="tx-period-summary-row">
               <div className="tx-period-stat">
                 <span className="tx-period-stat-label" title="Salaires, remboursements et versements reçus (hors virements entre vos comptes)">Entrées</span>
-                <span className="tx-period-stat-value num positive">+{fmt(inc)}</span>
+                <span className={`tx-period-stat-value num ${inc > 0 ? 'positive' : 'neutral'}`}>{inc > 0 ? '+' : ''}{fmt(inc)}</span>
               </div>
               <div className="tx-period-stat">
                 <span className="tx-period-stat-label">Dépenses</span>
-                <span className="tx-period-stat-value num negative">-{fmt(exp)}</span>
+                <span className={`tx-period-stat-value num ${exp > 0 ? 'negative' : 'neutral'}`}>{exp > 0 ? '−' : ''}{fmt(exp)}</span>
               </div>
               {sav > 0 && (
                 <div className="tx-period-stat">
                   <span className="tx-period-stat-label">Épargne</span>
-                  <span className="tx-period-stat-value num">-{fmt(sav)}</span>
+                  <span className="tx-period-stat-value num">−{fmt(sav)}</span>
                 </div>
               )}
               <div className="tx-period-stat">
                 <span className="tx-period-stat-label">Solde net</span>
-                <span className={`tx-period-stat-value num ${net >= 0 ? 'positive' : 'negative'}`}>
-                  {net >= 0 ? '+' : ''}{fmt(net)}
+                <span className={`tx-period-stat-value num ${net > 0 ? 'positive' : net < 0 ? 'negative' : 'neutral'}`}>
+                  {net > 0 ? '+' : ''}{fmt(net)}
                 </span>
               </div>
               {txfCount > 0 && (
@@ -1422,7 +1421,6 @@ export function Transactions({ transactions, accounts, categories, members = [],
             ? (sortDir === 'desc' ? 'Plus récentes' : 'Plus anciennes')
             : (sortDir === 'desc' ? 'Décroissant' : 'Croissant')}
         </button>
-        <span className="tx-sort-meta">{filtered.length} opération{filtered.length > 1 ? 's' : ''}</span>
       </div>
 
       {/* Day-grouped feed */}

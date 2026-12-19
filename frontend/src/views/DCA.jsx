@@ -1040,7 +1040,7 @@ function UpcomingPayments({ plans, onOpenReminder, fmt0 }) {
         { opacity: 1, x: 0, duration: 0.35, ease: 'expo.out', stagger: 0.06, clearProps: 'transform' }
       );
       // Pulse subtil sur les lignes urgentes (≤ 3j) — box-shadow + scale léger
-      gsap.to('[data-upcoming-urgent]', {
+      if (rowsRef.current?.querySelector('[data-upcoming-urgent]')) gsap.to('[data-upcoming-urgent]', {
         boxShadow: '0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent)',
         duration: 1.4,
         repeat: -1,

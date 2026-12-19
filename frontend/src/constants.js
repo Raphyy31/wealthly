@@ -319,16 +319,31 @@ export const ASSET_TYPES = [
   { id: 'other_asset', name: 'Autre actif', icon: Coins, color: 'var(--d6)', description: 'Or, art, parts SCPI…' },
 ];
 
+// Une couleur FIXE par classe d'actif, identique partout (accueil, patrimoine,
+// bilan). Avant, l'accueil colorait par rang (la 1re classe prenait la 1re
+// couleur) : l'immobilier était bleu sur l'accueil et orange dans Patrimoine.
+// Alignée sur les cartes de Patrimoine (liquidités bleu, placements émeraude,
+// immobilier violet, cryptos cyan, autres ocre).
+export const ASSET_CLASS_COLORS = {
+  'Liquidités':  'var(--d2)',
+  'Placements':  'var(--d1)',
+  'Immobilier':  'var(--d3)',
+  'Épargne':     'var(--d6)',
+  'Retraite':    'var(--d5)',
+  'Alternatifs': 'var(--d7)',
+  'Divers':      'var(--d4)',
+};
+
 export const ASSET_CLASS_MAP = {
-  checking_account:{ class: 'Liquidités',   color: 'var(--d1)' },
-  real_estate:     { class: 'Immobilier',   color: 'var(--d4)' },
-  life_insurance:  { class: 'Épargne',      color: 'var(--d2)' },
-  pea:             { class: 'Placements',   color: 'var(--d3)' },
-  per:             { class: 'Retraite',     color: 'var(--d7)' },
-  savings_account: { class: 'Épargne',      color: 'var(--d2)' },
-  crypto:          { class: 'Alternatifs',  color: 'var(--d8)' },
-  stocks:          { class: 'Placements',   color: 'var(--d3)' },
-  other_asset:     { class: 'Divers',       color: 'var(--d6)' },
+  checking_account:{ class: 'Liquidités',   color: ASSET_CLASS_COLORS['Liquidités'] },
+  real_estate:     { class: 'Immobilier',   color: ASSET_CLASS_COLORS['Immobilier'] },
+  life_insurance:  { class: 'Épargne',      color: ASSET_CLASS_COLORS['Épargne'] },
+  pea:             { class: 'Placements',   color: ASSET_CLASS_COLORS['Placements'] },
+  per:             { class: 'Retraite',     color: ASSET_CLASS_COLORS['Retraite'] },
+  savings_account: { class: 'Épargne',      color: ASSET_CLASS_COLORS['Épargne'] },
+  crypto:          { class: 'Alternatifs',  color: ASSET_CLASS_COLORS['Alternatifs'] },
+  stocks:          { class: 'Placements',   color: ASSET_CLASS_COLORS['Placements'] },
+  other_asset:     { class: 'Divers',       color: ASSET_CLASS_COLORS['Divers'] },
 };
 
 export const LIABILITY_TYPES = [

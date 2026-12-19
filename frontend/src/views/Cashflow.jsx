@@ -208,19 +208,19 @@ export function Cashflow({
           <div className="cashflow-kpi-row">
             <div className="cashflow-kpi">
               <div className="cashflow-kpi-label">Entrées</div>
-              <div className="cashflow-kpi-value positive">+{fmt(totalIncome)}</div>
+              <div className={`cashflow-kpi-value ${totalIncome > 0 ? 'positive' : ''}`}>{totalIncome > 0 ? '+' : ''}{fmt(totalIncome)}</div>
             </div>
             <div className="cashflow-kpi">
               <div className="cashflow-kpi-label">Sorties</div>
-              <div className="cashflow-kpi-value negative">−{fmt(totalExpense)}</div>
+              <div className={`cashflow-kpi-value ${totalExpense > 0 ? 'negative' : ''}`}>{totalExpense > 0 ? '−' : ''}{fmt(totalExpense)}</div>
             </div>
             <div className="cashflow-kpi">
               <div className="cashflow-kpi-label">Épargne versée</div>
-              <div className="cashflow-kpi-value positive">{fmt(totalSaving)}</div>
+              <div className={`cashflow-kpi-value ${totalSaving > 0 ? 'positive' : ''}`}>{fmt(totalSaving)}</div>
             </div>
             <div className="cashflow-kpi">
               <div className="cashflow-kpi-label">Reste disponible</div>
-              <div className={`cashflow-kpi-value ${available >= 0 ? 'positive' : 'negative'}`}>{available >= 0 ? '+' : ''}{fmt(available)}</div>
+              <div className={`cashflow-kpi-value ${available > 0 ? 'positive' : available < 0 ? 'negative' : ''}`}>{available > 0 ? '+' : ''}{fmt(available)}</div>
             </div>
           </div>
         </section>
@@ -334,22 +334,36 @@ const SankeyNode = React.memo(function SankeyNode({ x, y, width, height, index, 
   const valueLabel = payload.value
     ? new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Math.round(payload.value))
     : '';
-  // On narrow viewports the sankey margins are tight (~70px each side), so we
-  // drop the value suffix from labels to keep them readable.
-  const labelText = narrow ? payload.name : `${payload.name}${valueLabel ? ` · ${valueLabel}` : ''}`;
+  // Le libellé vit dans la marge du graphique (180 px, 70 px sur mobile) : un
+  // nom long (« Financement du compte commun · 3 400 € ») débordait et était
+  // coupé. On tronque le nom à la place disponible et on met le montant sur
+  // une seconde ligne ; le nom complet reste au survol.
+  const fullName = String(payload.name || '');
+  // Deux lignes seulement si le nœud est assez haut pour ne pas chevaucher
+  // ses voisins ; sinon une ligne « nom · montant » raccourcie.
+  const twoLines = !narrow && !!valueLabel && height >= 22;
+  const oneLineSuffix = !narrow && !twoLines && valueLabel ? ` · ${valueLabel}` : '';
+  const maxChars = (narrow ? 11 : 24) - oneLineSuffix.length;
+  const shortName = fullName.length > maxChars ? `${fullName.slice(0, Math.max(4, maxChars - 1)).trimEnd()}…` : fullName;
+  const name = `${shortName}${oneLineSuffix}`;
+  const labelX = isLeft ? x - labelOffset : x + width + labelOffset;
   return (
     <Layer key={`node-${index}`}>
       <Rectangle x={x} y={y} width={width} height={height} fill={color} fillOpacity={payload.kind === 'hub' ? 0.9 : 0.75} stroke="none"/>
       {payload.kind !== 'hub' && (
         <text
           textAnchor={isLeft ? 'end' : 'start'}
-          x={isLeft ? x - labelOffset : x + width + labelOffset}
+          x={labelX}
           y={y + height / 2}
-          dy={4}
+          dy={twoLines ? -2 : 4}
           fontSize={fontSize}
           fill="var(--text-primary)"
         >
-          {labelText}
+          <title>{`${fullName}${valueLabel ? ` · ${valueLabel}` : ''}`}</title>
+          {name}
+          {twoLines && (
+            <tspan x={labelX} dy={14} fill="var(--text-secondary)" fontWeight={600}>{valueLabel}</tspan>
+          )}
         </text>
       )}
       {payload.kind === 'hub' && (

@@ -277,9 +277,9 @@ export function Wealth({ assets, liabilities, members, activeMemberId, visibleAs
                 <strong className="num">{fmt(grossAssetsTotal)}</strong>
                 <small>Comptes, placements et biens</small>
               </div>
-              <div className="wealth-net-stat is-negative">
+              <div className={`wealth-net-stat ${totalLiabilities > 0 ? 'is-negative' : ''}`}>
                 <span>Dettes restantes</span>
-                <strong className="num">−{fmt(totalLiabilities)}</strong>
+                <strong className="num">{totalLiabilities > 0 ? '−' : ''}{fmt(totalLiabilities)}</strong>
                 <small>Capital restant à rembourser</small>
               </div>
             </div>

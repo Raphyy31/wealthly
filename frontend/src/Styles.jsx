@@ -2105,7 +2105,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 .member-card { display: flex; align-items: center; gap: 12px; padding: 12px; background: var(--bg-subtle); border-radius: 10px; flex-wrap: wrap; }
 .member-card .member-card-info { flex: 1 1 0; min-width: 0; }
 .member-card-actions { display: flex; flex-direction: row; align-items: center; gap: 6px; }
-.member-card-actions select { font-size: 11.5px; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-primary); cursor: pointer; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; letter-spacing: 0; transition: border-color .15s; }
+.member-card-actions select { font-size: 11.5px; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text-primary); cursor: pointer; font-family: var(--font-mono); letter-spacing: 0; transition: border-color .15s; }
 .member-card-actions select:hover { border-color: var(--border-strong); }
 .member-card-actions select:focus { outline: none; border-color: var(--accent); }
 @media (max-width: 640px) {
@@ -2165,7 +2165,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
    (valeur projetée) + ligne pointillée (capital versé) sur un horizon réglable. */
 .dca-hero .card-header { align-items: center; }
 .dca-horizon { display: inline-flex; gap: 4px; padding: 3px; background: var(--bg-subtle); border-radius: 8px; border: 1px solid var(--border); }
-.dca-horizon-tab { padding: 4px 11px; border-radius: 5px; font-size: 11.5px; font-weight: 500; border: none; background: transparent; color: var(--text-tertiary); cursor: pointer; font-family: 'Geist Mono', ui-monospace, Menlo, monospace; letter-spacing: 0; font-variant-numeric: tabular-nums; transition: color .15s, background .15s; }
+.dca-horizon-tab { padding: 4px 11px; border-radius: 5px; font-size: 11.5px; font-weight: 500; border: none; background: transparent; color: var(--text-tertiary); cursor: pointer; font-family: var(--font-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; transition: color .15s, background .15s; }
 .dca-horizon-tab:hover { color: var(--text-secondary); }
 .dca-horizon-tab.is-active { background: var(--bg-elev); color: var(--accent); box-shadow: 0 1px 0 rgba(0,0,0,.08); }
 .dca-chart-wrap { margin: 4px -8px 8px; }
@@ -2561,8 +2561,9 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 .cashflow-period { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 4px 0; }
 .cashflow-period-nav { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 999px; }
 .cashflow-period-label { font-size: 13px; font-weight: 600; color: var(--text-primary); min-width: 140px; text-align: center; text-transform: capitalize; }
-.cashflow-grid { display: grid; grid-template-columns: 1fr 360px; gap: 16px; }
-@media (max-width: 1100px) { .cashflow-grid { grid-template-columns: 1fr; } }
+.cashflow-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+.cashflow-grid > * { min-width: 0; }
+@media (max-width: 1100px) { .cashflow-grid { grid-template-columns: minmax(0, 1fr); } }
 .cashflow-sankey-card { display: flex; flex-direction: column; gap: 14px; }
 .cashflow-distribution-card { position: relative; display: flex; flex-direction: column; }
 .cashflow-donut-center { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; padding-bottom: 12px; }
@@ -3026,7 +3027,8 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 
   /* Recent additions — keep 3-col grids from overflowing on phones */
   .loan-summary-grid { grid-template-columns: 1fr; }
-  .cashflow-kpi-row { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .cashflow-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+  .cashflow-kpi-value { overflow-wrap: anywhere; }
   .cashflow-period-label { min-width: 0; flex: 1; font-size: 12px; }
   .rest-hero-stats { min-width: 0; align-items: flex-start; }
 }
@@ -3200,7 +3202,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 
 /* ---- AddWealthModal wizard (Tasks 10-12) ---- */
 .modal-eyebrow {
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
   color: var(--ink-3); margin: 0 0 12px;
 }
@@ -3261,7 +3263,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 .form-label {
   display: block; font-size: 11.5px; text-transform: uppercase;
   letter-spacing: .04em; color: var(--ink-3); margin-bottom: 4px;
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--font-mono);
 }
 .form-input {
   width: 100%; border: 1px solid var(--border); border-radius: 8px;
@@ -3354,7 +3356,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
   border-radius: 10px; padding: 12px 14px;
 }
 .drawer-kpi-label {
-  font-family: 'Geist Mono', monospace; font-size: 10.5px;
+  font-family: var(--font-mono); font-size: 10.5px;
   letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3);
 }
 .drawer-kpi-val {
@@ -3372,7 +3374,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
   border-bottom: 1px dotted var(--border-strong);
 }
 .drawer-section-label {
-  font-family: 'Geist Mono', monospace; font-size: 11px;
+  font-family: var(--font-mono); font-size: 11px;
   letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3);
 }
 .drawer-section-title {
@@ -3387,7 +3389,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 
 .positions-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .positions-table th {
-  text-align: left; font-family: 'Geist Mono', monospace;
+  text-align: left; font-family: var(--font-mono);
   font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em;
   color: var(--ink-3); padding: 8px 10px;
   border-bottom: 1px solid var(--border);
@@ -3398,12 +3400,12 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 }
 .pos-name-line { font-weight: 500; color: var(--ink); }
 .pos-isin {
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 11px; color: var(--ink-3);
 }
 .pl-up   { color: var(--positive); }
 .pl-down { color: var(--negative); }
-.pos-pl-pct { display: block; font-size: 11px; font-family: 'Geist Mono', monospace; opacity: .8; }
+.pos-pl-pct { display: block; font-size: 11px; font-family: var(--font-mono); opacity: .8; }
 
 .drawer-empty-inline {
   font-size: 13px; color: var(--ink-2);
@@ -3436,7 +3438,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 .re-detail-row:last-child { border-bottom: none; }
 .re-detail-row span:first-child { color: var(--ink-2); }
 .re-detail-sep {
-  font-family: 'Geist Mono', monospace; font-size: 10.5px;
+  font-family: var(--font-mono); font-size: 10.5px;
   text-transform: uppercase; letter-spacing: .04em;
   color: var(--ink-3); padding-top: 14px; border-bottom: none;
 }
@@ -3447,7 +3449,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
   background: var(--bg-sunk); border-radius: 8px;
 }
 .re-linked-eyebrow {
-  font-family: 'Geist Mono', monospace; font-size: 10.5px;
+  font-family: var(--font-mono); font-size: 10.5px;
   text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3);
 }
 .re-linked-name { font-weight: 600; font-size: 14px; margin-top: 4px; }
@@ -3786,7 +3788,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 .cmb-list::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
 .cmb-gh {
   font-size: 10px; font-weight: 600;
-  font-family: 'Geist Mono', monospace;
+  font-family: var(--font-mono);
   letter-spacing: .08em; text-transform: uppercase;
   color: var(--ink-3); padding: 9px 12px 4px;
   border-top: 1px solid var(--border);
@@ -3807,7 +3809,7 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color:
 /* label + meta empilés verticalement */
 .cmb-it-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cmb-it-lbl { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmb-it-meta { font-size: 11px; color: var(--ink-3); font-family: 'Geist Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmb-it-meta { font-size: 11px; color: var(--ink-3); font-family: var(--font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmb-it.sel .cmb-it-meta { color: var(--accent-2); opacity: .8; }
 .cmb-it-chk { color: var(--accent); flex-shrink: 0; }
 .cmb-empty { padding: 14px 12px; font-size: 12.5px; color: var(--ink-3); text-align: center; }

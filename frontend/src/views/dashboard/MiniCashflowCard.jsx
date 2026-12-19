@@ -107,7 +107,7 @@ export function MiniCashflowCard({ thisMonthStats, onOpenMonthly, currentMonth, 
                 <span
                   className={`mcc-bar-fill tone-${r.tone}`}
                   data-target={`${pct}%`}
-                  style={{ width: 0 }}
+                  style={{ width: `${pct}%` }}
                 />
               </span>
               <span className={`mcc-row-val num tone-${r.tone}`}>

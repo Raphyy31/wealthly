@@ -21,13 +21,14 @@ import {
   Plus, FileText, RefreshCw, ArrowUp, ArrowDown,
   TrendingUp, AlertTriangle, Sparkles, MoreHorizontal, Loader2,
 } from 'lucide-react';
-import { ASSET_CLASS_MAP } from '../constants.js';
+import { ASSET_CLASS_MAP, ASSET_CLASS_COLORS } from '../constants.js';
 import { useFormatEUR } from '../components/ui/Amount.jsx';
 import { useHideAmounts } from '../contexts/HideAmounts.jsx';
 import { BankMark } from '../components/ui/BankMark.jsx';
 import { Sparkline } from '../components/ui/Sparkline.jsx';
 import { BilanModal } from '../components/BilanModal.jsx';
 import { ActionCenter } from '../components/ActionCenter.jsx';
+import { BankCta } from './dashboard/BankCta.jsx';
 import { AccountsStrip, MonthAtAGlance, RecentMoves } from './dashboard/HomeBlocks.jsx';
 // Note: fmtAmount/formatDelta retirés du Dashboard avec la suppression
 // des multi-deltas 30j/3M/YTD (feedback user 2026-05-18 — perf % jugée
@@ -116,7 +117,7 @@ function AllocationCard({ allocationData, allocationTotal, formatEUR, hidden, on
           return (
             <span key={d.name} data-alloc-seg data-target={`${pct}%`}
               title={`${d.name} · ${pct.toFixed(0)} %`}
-              style={{ width: '0%', background: d.color }} />
+              style={{ width: `${pct}%`, background: d.color }} />
           );
         })}
       </div>
@@ -194,7 +195,7 @@ export function Dashboard({
   currentUser = null,
   bankConnections = [], coachPanel = null,
   onReviewTransactions, onOpenBankSettings,
-  setupSteps = [], onOpenSetup,
+  setupSteps = [], onOpenSetup, onConnectBank, onImportCsv, showBankCta = false,
   categoryMonthly = {}, recentTransactions = null, recentTransferIds = null,
 }) {
   const { t } = useTranslation();
@@ -272,7 +273,7 @@ export function Dashboard({
       .filter(([, d]) => d.value > 0)
       .map(([name, d]) => ({ name, value: d.value }))
       .sort((a, b) => b.value - a.value);
-    return entries.map((e, i) => ({ ...e, color: DATAVIZ[i % DATAVIZ.length] }));
+    return entries.map((e, i) => ({ ...e, color: ASSET_CLASS_COLORS[e.name] || DATAVIZ[i % DATAVIZ.length] }));
   }, [liquidWealth, visibleAssets, memberShare]);
   const allocationTotal = allocationData.reduce((s, d) => s + d.value, 0);
 
@@ -726,6 +727,15 @@ export function Dashboard({
           <MagneticButton className="ds-btn primary" onClick={onAddAccount}><Plus size={14}/> <span className="dash-btn-label">{t('dashboard.newAccount')}</span></MagneticButton>
         </div>
       </header>
+
+      {showBankCta && (
+        <BankCta
+          bankConnections={bankConnections}
+          onConnect={onConnectBank}
+          onOpenBanks={() => onOpenSetup?.('comptes')}
+          onImport={onImportCsv}
+        />
+      )}
 
       {/* ── §01 Hero KPI + Allocation ──────────────────────────────────── */}
       <section className="dash-hero-row">
@@ -1390,8 +1400,9 @@ function DashStyles() {
 /* Hero row */
 /* dash-hero-row : 2026-05-21 grid 8/4 strict (sur 12-cols) — refonte
    visuelle. Avant 1.5/1 = 7.5/4 approximatif. */
-.dash-hero-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
-@media (max-width: 1024px) { .dash-hero-row { grid-template-columns: 1fr; } }
+.dash-hero-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; }
+.dash-hero-row > * { min-width: 0; }
+@media (max-width: 1024px) { .dash-hero-row { grid-template-columns: minmax(0, 1fr); } }
 .forecast-card { display: grid; grid-template-columns: minmax(210px,.9fr) 1.6fr auto; align-items: center; gap: 22px; padding: 18px 20px; margin: 16px 0; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(120deg,color-mix(in srgb,var(--accent) 6%,var(--bg-elev)),var(--bg-elev)); }
 .forecast-main { display: block; margin-top: 6px; font-size: 28px; line-height: 1; color: var(--ink); letter-spacing: -.03em; }
 .forecast-main.is-negative { color: var(--negative); }
