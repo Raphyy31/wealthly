@@ -445,3 +445,20 @@ def test_http_client_without_configuration_is_503(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         asyncio.run(banking_mod._eb("GET", "/aspsps"))
     assert exc.value.status_code == 503
+
+
+@pytest.mark.parametrize("raw", [["gc-raw-id"], {"id": "gc-1"}, [{"id": "gc-1", "access_valid_days": "n/a"}], "oops"])
+def test_malformed_legacy_accounts_never_break_bank_pages(client, auth_headers, eb_mock, db_session, registered_user, raw):
+    """Une ancienne connexion mal formée ne doit jamais renvoyer de 500."""
+    user = db_session.query(User).filter(User.email == registered_user["email"]).one()
+    conn = BankConnection(household_id=user.household_id, session_id="gc-req", bank_name="BNP_PARIBAS_BNPAFRPP",
+                          status="authorized", state="weird", accounts_data=raw)
+    db_session.add(conn)
+    db_session.commit()
+    cid = conn.id
+    assert client.get("/banking/connections", headers=auth_headers).status_code == 200
+    assert client.get(f"/banking/connections/{cid}/diagnose", headers=auth_headers).status_code == 200
+    assert client.post(f"/banking/sync/{cid}", headers=auth_headers).status_code < 500
+    assert client.post(f"/banking/refresh/{cid}", headers=auth_headers).status_code < 500
+    assert client.post(f"/banking/reconnect/{cid}", headers=auth_headers).status_code == 200
+    assert client.delete(f"/banking/connections/{cid}", headers=auth_headers).status_code == 200

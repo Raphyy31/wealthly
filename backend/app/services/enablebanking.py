@@ -205,8 +205,26 @@ def account_entry(acc: dict, bank_name: str, valid_until: str | None, access_day
     }
 
 
-def is_enablebanking_connection(accounts_data: list | None) -> bool:
+def account_entries(accounts_data) -> list[dict]:
+    """Comptes stockés d'une connexion, toujours sous forme de dicts. Tolère
+    les formats inattendus (identifiants bruts, objet au lieu de liste) des
+    connexions anciennes : une donnée mal formée ne doit jamais faire tomber
+    la liste des banques."""
+    if isinstance(accounts_data, dict):
+        accounts_data = [accounts_data]
+    if not isinstance(accounts_data, list):
+        return []
+    out = []
+    for item in accounts_data:
+        if isinstance(item, dict):
+            out.append(item)
+        elif isinstance(item, str) and item:
+            out.append({"id": item})
+    return out
+
+
+def is_enablebanking_connection(accounts_data) -> bool:
     """Une connexion créée avant la bascule (GoCardless) n'a pas le marqueur
     `provider` dans ses comptes : elle doit être reconnectée."""
-    entries = accounts_data or []
+    entries = account_entries(accounts_data)
     return bool(entries) and all(e.get("provider") == "enablebanking" for e in entries)

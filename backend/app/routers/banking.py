@@ -544,7 +544,7 @@ def _dedup_superseded_connections(db: Session, household_id: str, conn: BankConn
         BankConnection.id != conn.id,
     ).all()
     for sib in siblings:
-        sib_entries = sib.accounts_data or []
+        sib_entries = eb.account_entries(sib.accounts_data)
         sib_ibans = {a.get("iban") for a in sib_entries if a.get("iban")}
         sib_hashes = {a.get("identification_hash") for a in sib_entries if a.get("identification_hash")}
         if (new_ibans & sib_ibans) or (new_hashes & sib_hashes):
@@ -571,7 +571,7 @@ async def _reload_session_accounts(conn: BankConnection, session: dict) -> list[
     """Relit les comptes d'une session existante (sans réutiliser de code)."""
     valid_until = (session.get("access") or {}).get("valid_until")
     days = _access_days(valid_until)
-    old_by_id = {e.get("id"): e for e in (conn.accounts_data or []) if e.get("id")}
+    old_by_id = {e.get("id"): e for e in eb.account_entries(conn.accounts_data) if e.get("id")}
     entries = []
     for uid in _session_account_uids(session):
         try:
@@ -586,7 +586,7 @@ async def _reload_session_accounts(conn: BankConnection, session: dict) -> list[
             prev.setdefault("name", "Compte")
             prev.setdefault("currency", "EUR")
             entries.append(prev)
-    return _merge_markers(entries, conn.accounts_data)
+    return _merge_markers(entries, eb.account_entries(conn.accounts_data))
 
 
 _SESSION_TERMINAL = {"EXPIRED", "REVOKED", "CLOSED", "CANCELLED", "INVALID"}
@@ -628,7 +628,7 @@ async def complete_connection(
         return {
             "status": conn.status,
             "connection_id": conn.id,
-            "accounts": conn.accounts_data or [],
+            "accounts": eb.account_entries(conn.accounts_data),
             "session_status": session_status,
         }
 
@@ -803,7 +803,7 @@ async def _sync_one_connection(
         logger.info("[banking] rate limit on %s — stopping this connection sync", label)
         return True
 
-    account_entries = [dict(item) for item in (conn.accounts_data or [])]
+    account_entries = [dict(item) for item in eb.account_entries(conn.accounts_data)]
     for acc_info in account_entries:
         uid = acc_info.get("id")
         if not uid:
@@ -1119,13 +1119,18 @@ def _consent_expiry(conn: BankConnection) -> tuple[datetime | None, int]:
     """(date d'expiration, durée en jours) du consentement : `valid_until`
     renvoyé par la banque, sinon created_at + durée connue (90 j par défaut,
     connexions GoCardless)."""
-    entries = conn.accounts_data or []
+    entries = eb.account_entries(conn.accounts_data)
     dates = [d for d in (_parse_iso_datetime(a.get("access_valid_until")) for a in entries) if d]
     if dates:
         exp = min(dates)
         days = round((exp - conn.created_at).total_seconds() / 86400) if conn.created_at else _access_days(None)
         return exp, max(0, days)
-    known = [int(a["access_valid_days"]) for a in entries if a.get("access_valid_days") is not None]
+    known = []
+    for a in entries:
+        try:
+            known.append(int(a["access_valid_days"]))
+        except (KeyError, TypeError, ValueError):
+            continue
     days = min(known) if known else 90
     return (conn.created_at + timedelta(days=days)) if conn.created_at else None, days
 
@@ -1155,7 +1160,7 @@ def list_connections(
             "bank_country": c.bank_country,
             "provider": LEGACY_PROVIDER if legacy else PROVIDER,
             "status": status,
-            "accounts": c.accounts_data or [],
+            "accounts": eb.account_entries(c.accounts_data),
             "last_synced_at": _iso_utc(c.last_synced_at),
             "created_at": _iso_utc(c.created_at),
             "expires_at": _iso_utc(exp),
@@ -1188,7 +1193,7 @@ async def diagnose_connection(
         "last_synced_at": _iso_utc(conn.last_synced_at),
         "created_at": _iso_utc(conn.created_at),
         "session_id": conn.session_id,
-        "accounts_count": len(conn.accounts_data or []),
+        "accounts_count": len(eb.account_entries(conn.accounts_data)),
         "verdict": "ok",
         "issues": [],
         "recommendation": None,
@@ -1295,7 +1300,7 @@ async def refresh_connection(
     return {
         "id": conn.id,
         "status": conn.status,
-        "accounts": conn.accounts_data or [],
+        "accounts": eb.account_entries(conn.accounts_data),
         "session_status": status or None,
     }
 
@@ -1325,7 +1330,7 @@ async def delete_connection(
     if not conn:
         raise HTTPException(status_code=404, detail="Connexion introuvable")
 
-    external_ids = [a.get("id") for a in (conn.accounts_data or []) if a.get("id")]
+    external_ids = [a.get("id") for a in eb.account_entries(conn.accounts_data) if a.get("id")]
     deleted_accounts = deleted_transactions = 0
     if external_ids:
         to_delete = db.query(Account).filter(
