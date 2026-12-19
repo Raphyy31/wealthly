@@ -194,6 +194,18 @@ function ensureEmptyStateCss() {
       cursor: pointer;
       transition: border-color 0.18s, color 0.18s;
     }
+    .empty-state-link {
+      margin-top: 14px;
+      background: none;
+      border: 0;
+      padding: 4px 6px;
+      color: var(--ink-2);
+      font: 500 13px/1.3 var(--font-sans);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .empty-state-link:hover { color: var(--ink); }
     .empty-state-secondary:hover {
       border-color: var(--ink-2);
       color: var(--ink);

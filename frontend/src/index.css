@@ -5928,7 +5928,8 @@ html, body {
    3. Étiquettes en capitales moins espacées (l'espacement était calibré
       pour le mono).
    ═══════════════════════════════════════════════════════════════════════════ */
-.app-shell, .modal-backdrop, .modal, .rm-vaul-content { --font-mono: var(--font-sans); }
+.app-shell, .modal-backdrop, .modal, .rm-vaul-content, .onboarding { --font-mono: var(--font-sans); }
+.ob-welcome .onboarding-lead { margin-left: auto; margin-right: auto; text-align: center; }
 .app-shell .num,
 .app-shell .ds-hero-num { font-variant-numeric: tabular-nums; }
 .app-shell .ds-hero-num { letter-spacing: -0.03em; }
@@ -6010,3 +6011,15 @@ html, body {
    empilait l'icône au-dessus du champ et écrasait sa hauteur. */
 label.settings-categories-search { flex-direction: row; gap: 8px; font-weight: 400; }
 label.settings-categories-search input { height: 38px; font-size: 13px; }
+
+/* Onboarding — sur téléphone, la barre d'étapes ne garde que le libellé
+   de l'étape en cours (les 5 libellés débordaient de l'écran). */
+@media (max-width: 640px) {
+  .onboarding-progress { gap: 6px; margin-bottom: 24px; }
+  .onboarding-progress .progress-step span { display: none; }
+  .onboarding-progress .progress-step.active:not(.done) span { display: inline; white-space: nowrap; }
+  .onboarding-card { min-width: 0; }
+  /* Prénom sur toute la largeur, puis Adulte/Enfant + « + » en dessous. */
+  .add-member-form { flex-wrap: wrap; }
+  .add-member-form input { flex: 1 1 100%; min-width: 0; }
+}

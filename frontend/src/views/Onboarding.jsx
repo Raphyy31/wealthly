@@ -3,10 +3,12 @@
 //
 //   0. Bienvenue     — pitch + valeur
 //   1. Foyer         — membres (adultes / enfants)
-//   2. Premier compte— création d'un compte manuel (solde de départ) [skippable]
+//   2. Comptes       — choix : connecter sa banque (recommandé, la connexion
+//                      se fait à la fin car la banque redirige hors de l'app)
+//                      ou saisir un compte à la main [skippable]
 //   3. Salaire       — décalage salaire fin de mois (jour pivot) — cale la
 //                      vue Budget mensuel dès le départ [skippable]
-//   4. C'est parti   — import CSV / ajout patrimoine / entrer
+//   4. C'est parti   — connecter la banque / import CSV / ajout patrimoine
 //
 // Le compte + le réglage salaire sont OPTIONNELS (bouton « Passer ») : on ne
 // bloque JAMAIS l'entrée dans l'app. Le réglage salaire est persisté en direct
@@ -19,7 +21,7 @@ import { MagneticButton } from '../components/MagneticButton.jsx';
 import {
   Check, Wallet, Repeat, ShieldCheck, X, Plus, Lightbulb,
   ChevronLeft, ChevronRight, Loader2, FileUp, Landmark, ArrowRight,
-  CalendarClock, Sparkles,
+  CalendarClock, Sparkles, PencilLine, Lock,
 } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import { MEMBER_PALETTE } from '../constants.js';
@@ -29,7 +31,7 @@ import { useIncomeShift } from '../hooks/useIncomeShift.js';
 const STEPS = [
   { key: 'welcome', label: 'Bienvenue' },
   { key: 'family',  label: 'Foyer' },
-  { key: 'account', label: 'Compte' },
+  { key: 'account', label: 'Comptes' },
   { key: 'salary',  label: 'Salaire' },
   { key: 'launch',  label: "C'est parti" },
 ];
@@ -43,12 +45,13 @@ const OB_ACCOUNT_TYPES = [
   { value: 'joint',      label: 'Compte joint',     role: 'principal' },
 ];
 
-export function Onboarding({ onComplete }) {
+export function Onboarding({ onComplete, defaultName = '' }) {
   const [step, setStep] = useState(0);
 
   // ── Foyer ──────────────────────────────────────────────────────────────
   const [members, setMembers] = useState([]);
-  const [memberDraft, setMemberDraft] = useState({ name: '', role: 'adult', color: MEMBER_PALETTE[0] });
+  // Prénom saisi à l'inscription pré-rempli : la 1re personne, c'est vous.
+  const [memberDraft, setMemberDraft] = useState({ name: (defaultName || '').trim().split(/\s+/)[0] || '', role: 'adult', color: MEMBER_PALETTE[0] });
   const addMember = () => {
     if (!memberDraft.name.trim()) return;
     setMembers([...members, { ...memberDraft, id: generateId(), color: MEMBER_PALETTE[members.length % MEMBER_PALETTE.length] }]);
@@ -63,7 +66,9 @@ export function Onboarding({ onComplete }) {
     ...a,
     memberIds: a.memberIds.includes(id) ? a.memberIds.filter(x => x !== id) : [...a.memberIds, id],
   }));
-  const accountValid = account.name.trim().length > 0;
+  // 'bank' = connexion bancaire à la fin, 'manual' = formulaire, null = pas encore choisi.
+  const [accountMode, setAccountMode] = useState(null);
+  const accountValid = accountMode === 'manual' && account.name.trim().length > 0;
 
   // ── Salaire (décalage fin de mois) — persisté en direct via le hook ──────
   const { settings: incomeShift, update: updateIncomeShift } = useIncomeShift();
@@ -183,16 +188,62 @@ export function Onboarding({ onComplete }) {
 
             <div className="onboarding-actions">
               <button className="ds-btn" onClick={() => setStep(0)}><ChevronLeft size={14}/> Retour</button>
-              <button className="ds-btn primary" onClick={() => setStep(2)} disabled={members.length === 0}>Suivant <ChevronRight size={14}/></button>
+              {/* Un prénom tapé mais pas encore ajouté avec « + » est ajouté
+                  automatiquement : on ne bloque pas sur un bouton grisé. */}
+              <button
+                className="ds-btn primary"
+                onClick={() => { if (memberDraft.name.trim()) addMember(); setStep(2); }}
+                disabled={members.length === 0 && !memberDraft.name.trim()}
+              >Suivant <ChevronRight size={14}/></button>
             </div>
           </div>
         )}
 
-        {/* ── Étape 2 : Premier compte ────────────────────────────────── */}
-        {step === 2 && (
+        {/* ── Étape 2 : Comptes — banque (recommandé) ou saisie manuelle ── */}
+        {step === 2 && accountMode !== 'manual' && (
+          <div className="onboarding-step-content">
+            <h2>Comment suivre <em>vos comptes</em> ?</h2>
+            <p className="onboarding-lead">Le plus simple : connectez votre banque. Vos comptes, soldes et opérations arrivent tout seuls, et restent à jour.</p>
+
+            <div className="ob-launch-cards ob-mode-cards">
+              <button
+                className={`ob-launch-card is-primary ${accountMode === 'bank' ? 'is-picked' : ''}`}
+                onClick={() => { setAccountMode('bank'); setStep(3); }}
+              >
+                <span className="ob-launch-ic primary"><Landmark size={22}/></span>
+                <span className="ob-launch-body">
+                  <span className="ob-launch-title">
+                    Connecter ma banque
+                    <span className="ob-launch-badge">recommandé</span>
+                  </span>
+                  <span className="ob-launch-sub">Open banking agréé (DSP2), en lecture seule. Vos identifiants restent chez votre banque. On s'en occupe à la fin de cet assistant.</span>
+                </span>
+                <ArrowRight size={18} className="ob-launch-arrow"/>
+              </button>
+
+              <button className="ob-launch-card" onClick={() => setAccountMode('manual')}>
+                <span className="ob-launch-ic"><PencilLine size={22}/></span>
+                <span className="ob-launch-body">
+                  <span className="ob-launch-title">Saisir un compte à la main</span>
+                  <span className="ob-launch-sub">Pour une banque non prise en charge, ou pour essayer sans rien connecter.</span>
+                </span>
+                <ArrowRight size={18} className="ob-launch-arrow"/>
+              </button>
+            </div>
+
+            <p className="ob-mini-hint" style={{ marginBottom: 18 }}><Lock size={12} style={{ verticalAlign: -1, marginRight: 4 }}/>Yotori ne peut ni payer ni faire de virement : l'accès est en lecture seule.</p>
+
+            <div className="onboarding-actions">
+              <button className="ds-btn" onClick={() => setStep(1)}><ChevronLeft size={14}/> Retour</button>
+              <button className="ob-skip-link" onClick={() => { setAccountMode(null); setStep(3); }}>Passer</button>
+            </div>
+          </div>
+        )}
+
+        {step === 2 && accountMode === 'manual' && (
           <div className="onboarding-step-content">
             <h2>Votre <em>premier compte</em>.</h2>
-            <p className="onboarding-lead">Créez le compte sur lequel tombe votre salaire — c'est la base de votre budget mensuel. Vous pourrez connecter votre banque (synchro automatique) ou en ajouter d'autres ensuite.</p>
+            <p className="onboarding-lead">Le compte sur lequel tombe votre salaire : c'est la base de votre budget mensuel. Vous pourrez en ajouter d'autres, ou connecter votre banque, ensuite.</p>
 
             <div className="ob-account-form">
               <div className="ob-field">
@@ -265,9 +316,9 @@ export function Onboarding({ onComplete }) {
             </div>
 
             <div className="onboarding-actions">
-              <button className="ds-btn" onClick={() => setStep(1)}><ChevronLeft size={14}/> Retour</button>
+              <button className="ds-btn" onClick={() => setAccountMode(null)}><ChevronLeft size={14}/> Changer de méthode</button>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button className="ob-skip-link" onClick={() => setStep(3)}>Passer</button>
+                <button className="ob-skip-link" onClick={() => { setAccountMode(null); setStep(3); }}>Passer</button>
                 <button className="ds-btn primary" onClick={() => setStep(3)} disabled={!accountValid}>Suivant <ChevronRight size={14}/></button>
               </div>
             </div>
@@ -338,36 +389,61 @@ export function Onboarding({ onComplete }) {
             <div className="ready-icon"><Check size={26} strokeWidth={2.4}/></div>
             <h2>Votre espace est <em>prêt</em>.</h2>
             <p className="onboarding-lead">
-              {accountValid
-                ? <><strong>{account.name.trim()}</strong> est prêt. Remplissez-le avec vos transactions :</>
-                : <>Une dernière chose pour voir Yotori Finance prendre vie :</>}
+              {accountMode === 'manual' && accountValid
+                ? <><strong>{account.name.trim()}</strong> est créé. Remplissez-le avec vos opérations :</>
+                : <>Dernière étape : faites entrer vos vrais chiffres.</>}
             </p>
 
             <div className="ob-launch-cards">
-              <button
-                className="ob-launch-card is-primary"
-                onClick={() => finish('import')}
-                disabled={!!completing}
-              >
-                <span className="ob-launch-ic primary"><FileUp size={22}/></span>
-                <span className="ob-launch-body">
-                  <span className="ob-launch-title">
-                    Importer un relevé bancaire
-                    <span className="ob-launch-badge">recommandé</span>
-                  </span>
-                  <span className="ob-launch-sub">CSV Revolut, Crédit Agricole, Boursorama… → votre tableau de bord se remplit d'un coup</span>
-                </span>
-                {completing === 'import' ? <Loader2 size={18} className="spin"/> : <ArrowRight size={18} className="ob-launch-arrow"/>}
-              </button>
+              {(() => {
+                const bankFirst = accountMode !== 'manual';
+                const bankCard = (
+                  <button
+                    key="bank"
+                    className={`ob-launch-card ${bankFirst ? 'is-primary' : ''}`}
+                    onClick={() => finish('bank')}
+                    disabled={!!completing}
+                  >
+                    <span className={`ob-launch-ic ${bankFirst ? 'primary' : ''}`}><Landmark size={22}/></span>
+                    <span className="ob-launch-body">
+                      <span className="ob-launch-title">
+                        Connecter ma banque
+                        {bankFirst && <span className="ob-launch-badge">recommandé</span>}
+                      </span>
+                      <span className="ob-launch-sub">Choisissez votre banque, validez chez elle, revenez : vos comptes et opérations sont là.</span>
+                    </span>
+                    {completing === 'bank' ? <Loader2 size={18} className="spin"/> : <ArrowRight size={18} className="ob-launch-arrow"/>}
+                  </button>
+                );
+                const importCard = (
+                  <button
+                    key="import"
+                    className={`ob-launch-card ${!bankFirst ? 'is-primary' : ''}`}
+                    onClick={() => finish('import')}
+                    disabled={!!completing}
+                  >
+                    <span className={`ob-launch-ic ${!bankFirst ? 'primary' : ''}`}><FileUp size={22}/></span>
+                    <span className="ob-launch-body">
+                      <span className="ob-launch-title">
+                        Importer un relevé (CSV)
+                        {!bankFirst && <span className="ob-launch-badge">recommandé</span>}
+                      </span>
+                      <span className="ob-launch-sub">Export de votre banque (Revolut, Crédit Agricole, Boursorama…) : tout l'historique d'un coup.</span>
+                    </span>
+                    {completing === 'import' ? <Loader2 size={18} className="spin"/> : <ArrowRight size={18} className="ob-launch-arrow"/>}
+                  </button>
+                );
+                return bankFirst ? [bankCard, importCard] : [importCard, bankCard];
+              })()}
 
               <button
-                className="ob-launch-card"
+                className="ob-launch-card is-quiet"
                 onClick={() => finish('wealth')}
                 disabled={!!completing}
               >
-                <span className="ob-launch-ic"><Landmark size={22}/></span>
+                <span className="ob-launch-ic"><Sparkles size={20}/></span>
                 <span className="ob-launch-body">
-                  <span className="ob-launch-title">Ajouter un bien ou un compte</span>
+                  <span className="ob-launch-title">Ajouter un placement ou un bien</span>
                   <span className="ob-launch-sub">PEA, assurance-vie, immobilier, crypto, prêt…</span>
                 </span>
                 {completing === 'wealth' ? <Loader2 size={18} className="spin"/> : <ArrowRight size={18} className="ob-launch-arrow"/>}
@@ -393,6 +469,9 @@ export function Onboarding({ onComplete }) {
 // tokens Forêt — cohérent light/dark, aucune couleur en dur hors alpha.
 const ONBOARDING_EXTRA_CSS = `
 .ob-mini-hint { margin-top: 14px; font-size: 12px; color: var(--ink-3); text-align: center; }
+.ob-mode-cards { margin-top: 6px; }
+.ob-launch-card.is-quiet { background: transparent; }
+.ob-launch-card.is-quiet .ob-launch-title { font-weight: 500; }
 .ob-optional { font-size: 11px; font-weight: 400; color: var(--ink-3); font-style: italic; margin-left: 4px; }
 
 .ob-account-form { display: flex; flex-direction: column; gap: 14px; margin: 6px 0 4px; text-align: left; }
@@ -469,7 +548,7 @@ const ONBOARDING_EXTRA_CSS = `
 .ob-pivot-day {
   padding: 12px 4px; border-radius: 8px; cursor: pointer;
   border: 1px solid var(--border); background: var(--bg-elev); color: var(--ink-2);
-  font: 500 13px/1 'Geist Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums;
+  font: 500 13px/1 var(--font-sans); font-variant-numeric: tabular-nums;
   transition: background .16s, border-color .16s, color .16s, box-shadow .2s;
 }
 .ob-pivot-day.on {

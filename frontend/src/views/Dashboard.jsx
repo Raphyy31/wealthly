@@ -86,7 +86,6 @@ function AllocationCard({ allocationData, allocationTotal, formatEUR, hidden, on
         </div>
         <div className="dash-empty">
           <span className="dash-empty-lead">{t('dashboard.noAllocData')}</span>
-          <button className="link-btn" onClick={onDetails}>{t('dashboard.details')} →</button>
         </div>
       </div>
     );
@@ -706,7 +705,7 @@ export function Dashboard({
           >
             <FileText size={14}/> <span className="dash-btn-label">{t('dashboard.pdf', 'Bilan PDF')}</span>
           </MagneticButton>
-          <MagneticButton
+          {hasConnections && <MagneticButton
             strength={0.15}
             scale={1.03}
             className="ds-btn"
@@ -723,7 +722,7 @@ export function Dashboard({
               ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }}/> <span className="dash-btn-label">{t('dashboard.syncing')}</span></>
               : <><RefreshCw size={14}/> <span className="dash-btn-label">{t('dashboard.sync')}</span></>
             }
-          </MagneticButton>
+          </MagneticButton>}
           <MagneticButton className="ds-btn primary" onClick={onAddAccount}><Plus size={14}/> <span className="dash-btn-label">{t('dashboard.newAccount')}</span></MagneticButton>
         </div>
       </header>

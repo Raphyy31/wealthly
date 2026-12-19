@@ -8,7 +8,7 @@
 import { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, ArrowUpDown, Repeat, Trash2, Filter, X, RotateCcw, Sparkles, Plus, Download, ArrowLeftRight, PiggyBank, CreditCard, Inbox, FilterX, Copy, CircleHelp, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Search, ArrowUpDown, Repeat, Trash2, Filter, X, RotateCcw, Sparkles, Plus, Download, ArrowLeftRight, PiggyBank, CreditCard, Inbox, FilterX, Copy, CircleHelp, CheckCircle2, ChevronRight, Landmark } from 'lucide-react';
 import { CatIcon } from '../components/CatIcon.jsx';
 import { formatDate, getTransferType, getTransferDestAccountId, buildTransferDestTag, ACCOUNT_ROLES, isBankSyncedSource } from '../utils.js';
 import { gsap } from '../utils/gsapSetup.js';
@@ -597,7 +597,7 @@ function TxFilterPanel({ children, onClose }) {
   );
 }
 
-export function Transactions({ transactions, accounts, categories, members = [], customRules = [], recurringIds, toggleRecurring, transferIds = new Set(), setTransferOverride, lookThrough = null, onCategorizeGroup, updateCategory, updateTags, deleteTransaction, createTransaction, fmt, initialAccountFilter, onConsumeInitialFilter, onCategorizeAI, aiCatRunning = false, aiCatSummary = null, onOpenAiPrompt, onAfterSync, initialReviewMode, onConsumeInitialReviewMode, onMarkReviewed }) {
+export function Transactions({ transactions, accounts, categories, members = [], customRules = [], recurringIds, toggleRecurring, transferIds = new Set(), setTransferOverride, lookThrough = null, onCategorizeGroup, updateCategory, updateTags, deleteTransaction, createTransaction, fmt, initialAccountFilter, onConsumeInitialFilter, onCategorizeAI, aiCatRunning = false, aiCatSummary = null, onOpenAiPrompt, onAfterSync, initialReviewMode, onConsumeInitialReviewMode, onMarkReviewed, onConnectBank, onImportCsv }) {
   const { t } = useTranslation();
   const latestTransactionMonth = transactions.reduce((latest, tx) => {
     const month = tx.date?.slice(0, 7) || '';
@@ -903,7 +903,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <SyncButton onAfterSync={onAfterSync}/>
-          {createTransaction && (
+          {createTransaction && accounts.length > 0 && (
             <button
               className="ds-btn ghost tx-hdr-btn"
               onClick={() => setShowAddTx(true)}
@@ -913,9 +913,11 @@ export function Transactions({ transactions, accounts, categories, members = [],
               <Plus size={14}/> <span className="tx-hdr-label">Ajouter</span>
             </button>
           )}
-          <button className="ds-btn ghost tx-hdr-btn" onClick={exportCsv} title={`Exporter les ${filtered.length} transactions visibles en CSV`}>
-            <Download size={14}/> <span className="tx-hdr-label">Export CSV</span>
-          </button>
+          {transactions.length > 0 && (
+            <button className="ds-btn ghost tx-hdr-btn" onClick={exportCsv} title={`Exporter les ${filtered.length} transactions visibles en CSV`}>
+              <Download size={14}/> <span className="tx-hdr-label">Export CSV</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1059,7 +1061,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
         />
       )}
 
-      <div className="filters-bar" ref={panelRef}>
+      <div className="filters-bar" ref={panelRef} style={transactions.length === 0 ? { display: 'none' } : undefined}>
         <div className={`search-box ${search ? 'has-value' : ''}`}>
           <Search size={16}/>
           <input placeholder={t('views.transactions.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)}/>
@@ -1294,7 +1296,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
       )}
 
       {/* Filtres rapides en pastilles : le type d'opération en un clic. */}
-      <div className="tx-type-chips" role="group" aria-label="Type d’opération">
+      <div className="tx-type-chips" role="group" aria-label="Type d’opération" style={transactions.length === 0 ? { display: 'none' } : undefined}>
         {[
           ['all', 'Tout'],
           ['expense', 'Dépenses'],
@@ -1342,7 +1344,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
           Exclut les virements internes (PRELEVEMENT AUTOMATIQUE Amex,
           DÉPENSE ÉCHELONNÉE pairs, top-ups Revolut, etc.) pour donner
           la VRAIE dépense / vrai revenu de la période. */}
-      {(() => {
+      {transactions.length > 0 && (() => {
         // Même lecture que Budget (financeEngine) : un versement vers une
         // catégorie d'épargne (assurance-vie, PEA…) n'est pas une dépense.
         // Avant, il gonflait « Dépenses » (3 046 € ici contre 2 646 € dans
@@ -1401,7 +1403,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
       })()}
 
       {/* Sort toolbar */}
-      <div className="tx-sort-bar">
+      <div className="tx-sort-bar" style={transactions.length === 0 ? { display: 'none' } : undefined}>
         <span className="tx-sort-label">Afficher par</span>
         <select
           className="tx-sort-select"
@@ -1432,21 +1434,26 @@ export function Transactions({ transactions, accounts, categories, members = [],
           // (2) les filtres actifs ne renvoient rien. Le CTA change selon le cas.
           const isReallyEmpty = transactions.length === 0;
           if (isReallyEmpty) {
-            // Foyer avec au moins un compte → la saisie manuelle est le chemin
-            // le plus court (comptes manuels notamment). Sinon on oriente vers
-            // l'import CSV / la connexion bancaire.
+            // Chemin recommandé : la banque (opérations à jour toutes seules).
+            // Puis le relevé CSV ; la saisie à la main reste possible dès
+            // qu'un compte existe.
             const canAddManually = accounts.length > 0 && createTransaction;
             return (
               <EmptyState
                 icon={Inbox}
-                title={<>Aucune <em>transaction.</em></>}
-                description={canAddManually
-                  ? "Saisissez une transaction à la main, importez un relevé bancaire (CSV) ou connectez une banque via Open Banking."
-                  : "Importez un relevé bancaire (CSV) ou connectez une banque via Open Banking pour voir vos mouvements ici."}
-                cta={canAddManually
-                  ? { label: 'Ajouter une transaction', icon: Plus, onClick: () => setShowAddTx(true) }
-                  : { label: 'Importer un CSV', icon: Download, onClick: () => { window.location.hash = '#/settings'; } }}
-              />
+                title={<>Aucune opération <em>pour l'instant.</em></>}
+                description="Connectez votre banque : vos opérations arrivent et se mettent à jour toutes seules. Vous pouvez aussi importer un relevé (CSV)."
+                cta={onConnectBank
+                  ? { label: 'Connecter ma banque', icon: Landmark, onClick: onConnectBank }
+                  : (onImportCsv ? { label: 'Importer un relevé', icon: Download, onClick: onImportCsv } : null)}
+                secondary={onConnectBank && onImportCsv ? { label: 'Importer un relevé (CSV)', onClick: onImportCsv } : null}
+              >
+                {canAddManually && (
+                  <button type="button" className="empty-state-link" onClick={() => setShowAddTx(true)}>
+                    ou saisir une opération à la main
+                  </button>
+                )}
+              </EmptyState>
             );
           }
           return (

@@ -264,6 +264,17 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     try { localStorage.setItem('yotori:2fa_skipped', '1'); } catch {}
     setTwoFASkipped(true);
   };
+  // Première session (juste après l'assistant d'accueil) : on ne bloque pas
+  // l'écran avec la fenêtre 2FA par-dessus la connexion bancaire. Elle
+  // reviendra à la prochaine connexion ; l'étape reste dans « À faire ».
+  // sessionStorage : survit au retour de la banque (même onglet).
+  const [firstRunSession, setFirstRunSession] = useState(() => {
+    try { return sessionStorage.getItem('yotori:first-run') === '1'; } catch { return false; }
+  });
+  const markFirstRun = () => {
+    try { sessionStorage.setItem('yotori:first-run', '1'); } catch {}
+    setFirstRunSession(true);
+  };
   const [hideAmounts, setHideAmounts] = useState(false);
   useEffect(() => {
     if (hideAmounts) document.documentElement.setAttribute('data-hide-amounts', '1');
@@ -1565,11 +1576,13 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
         console.warn('[onboarding] reloadAll failed', e);
       }
     } finally {
+      markFirstRun();
       setOnboarded(true); // toujours entrer dans l'app
       // Atterrissage sur l'action choisie (le « moment wow ») plutôt qu'un
       // dashboard vide. Vues valides : 'import', 'wealth', sinon dashboard.
       if (target === 'import') { setImportStep('upload'); setView('import'); }
       else if (target === 'wealth') setView('wealth');
+      else if (target === 'bank') setShowBankConnect(true);
     }
     showToast(
       createdOk ? t('toasts.householdSet') : "Bienvenue ! Certaines données se chargeront à la prochaine synchro.",
@@ -3280,7 +3293,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     return (
       <>
         <Styles theme={theme}/>
-        <Onboarding onComplete={completeOnboarding}/>
+        <Onboarding onComplete={completeOnboarding} defaultName={currentUser?.full_name || ''}/>
       </>
     );
   }
@@ -3293,7 +3306,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   const requires2FA = !demoMode
     && currentUser
     && currentUser.totp_enabled === false
-    && !twoFASkipped;
+    && !twoFASkipped
+    && !firstRunSession;
 
   return (
     <CurrencyContext.Provider value={{ baseCurrency, rates }}>
@@ -3792,6 +3806,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
                 currentMonth={currentMonth} fmt={fmt}
                 onOpenSubscriptions={() => setView('subscriptions')}
                 onOpenTransactions={() => setView('transactions')}
+                onConnectBank={demoMode ? undefined : () => setShowBankConnect(true)}
+                onImportCsv={() => setView('import')}
               />
             )}
             {view === 'cashflow' && (
@@ -3893,6 +3909,8 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
             updateCategory={updateTransactionCategory} updateTags={updateTransactionTags} deleteTransaction={deleteTransaction} createTransaction={createTransaction} fmt={fmt}
             initialAccountFilter={txInitialAccountFilter}
             onConsumeInitialFilter={() => setTxInitialAccountFilter(null)}
+            onConnectBank={demoMode ? undefined : () => setShowBankConnect(true)}
+            onImportCsv={() => setView('import')}
             onCategorizeAI={categorizeViaServerAI}
             aiCatRunning={aiCatRunning}
             aiCatSummary={aiCatSummary}

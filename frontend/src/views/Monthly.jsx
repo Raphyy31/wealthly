@@ -24,7 +24,9 @@ import {
   Edit3, Target, TrendingUp, TrendingDown, PiggyBank, Wallet,
   ChevronDown, ChevronRight, X, BarChart3, Calendar,
   ChevronLeft, Coins, Sparkles, Maximize2, CalendarClock, ArrowRight,
+  Landmark,
 } from 'lucide-react';
+import { EmptyState } from '../components/EmptyState.jsx';
 import {
   formatCurrency, formatDate, monthKey,
   extractTransferContributor, buildBudgetAllocation,
@@ -103,6 +105,8 @@ export function Monthly({
   currentMonth, fmt,
   onOpenSubscriptions,
   onOpenTransactions,
+  onConnectBank,
+  onImportCsv,
 }) {
   // Le scope détermine le libellé affiché et désactive l'édition pour les
   // enfants (qui n'ont pas leur propre Mois type — leurs dépenses sont
@@ -111,7 +115,8 @@ export function Monthly({
   const scopeLabel = isChildScope
     ? `${activeMember.name} (enfant)`
     : refMonthScope === 'household'
-      ? 'Famille (compte joint)'
+      // Foyer d'une seule personne : pas de « compte joint » à afficher.
+      ? ((members || []).filter(m => m.role !== 'child').length > 1 ? 'Famille (compte joint)' : 'Mon budget')
       : (activeMember?.name || 'Personnel');
   const { t } = useTranslation();
   // Réglage décalage salaire fin de mois — backed par localStorage. Default
@@ -813,6 +818,33 @@ export function Monthly({
   });
 
   const rootRef = usePageEnter(); // motion d'entrée standard (charte Forêt)
+
+  // Aucune opération du tout : le budget se calcule à partir des dépenses
+  // réelles, donc on n'affiche pas une grille d'enveloppes à 0 € — on dit
+  // comment le remplir.
+  if (!isChildScope && (transactions || []).length === 0) {
+    return (
+      <div className="monthly-v5" ref={rootRef}>
+        <div className="subview-header" data-reveal>
+          <div>
+            <h1>{t('views.monthly.title')} <em>{t('views.monthly.titleAccent')}</em></h1>
+            <p>Ce qu'il vous reste à dépenser, catégorie par catégorie.</p>
+          </div>
+        </div>
+        <section className="card">
+          <EmptyState
+            icon={Target}
+            title={<>Votre budget <em>se construit tout seul.</em></>}
+            description="Dès que vos opérations arrivent, Yotori les classe par catégorie et calcule ce qu'il vous reste à dépenser chaque mois."
+            cta={onConnectBank
+              ? { label: 'Connecter ma banque', icon: Landmark, onClick: onConnectBank }
+              : (onImportCsv ? { label: 'Importer un relevé', onClick: onImportCsv } : null)}
+            secondary={onConnectBank && onImportCsv ? { label: 'Importer un relevé (CSV)', onClick: onImportCsv } : null}
+          />
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="monthly-v5" ref={rootRef}>
