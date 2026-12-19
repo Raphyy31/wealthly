@@ -247,6 +247,16 @@ def test_complete_without_any_account_is_error(client, auth_headers, eb_mock):
     assert _complete(client, auth_headers, state, code="code-1").json()["status"] == "error"
 
 
+def test_complete_restricted_mode_accounts_without_uid_explain_linking(client, auth_headers, eb_mock):
+    # Mode restreint : la session revient sans compte lisible (pas d'uid).
+    eb_mock["session_accounts"]["value"] = [{"account_id": {"iban": "FR7630004000031234567890143"}, "currency": "EUR", "cash_account_type": "CACC"}]
+    state = _connect(client, auth_headers).json()["state"]
+    assert _complete(client, auth_headers, state, code="code-1").json()["status"] == "error"
+    conn = next(c for c in _connections(client, auth_headers) if c.get("status") == "error")
+    msg = conn.get("error_message") or conn.get("error") or ""
+    assert "mode restreint" in msg and "Link accounts" in msg
+
+
 def test_complete_replaces_previous_connection_of_same_accounts(client, auth_headers, eb_mock, db_session, registered_user):
     user = db_session.query(User).filter(User.email == registered_user["email"]).one()
     legacy = BankConnection(

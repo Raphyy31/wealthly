@@ -948,7 +948,9 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
   const showToast = (message, type = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setToasts((prev) => [...prev, { id, message, type }].slice(-4)); // cap à 4 visibles
-    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 4000);
+    // Un message long (erreur bancaire détaillée) reste le temps d'être lu.
+    const ms = Math.min(14000, Math.max(4000, String(message || '').length * 55));
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), ms);
   };
 
 
@@ -2485,7 +2487,9 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
     // Cas d'échec terminal explicite côté banque.
     if (result && (result.status === 'error' || TERMINAL_ERR.has(result.session_status)) && result.status !== 'authorized') {
       setSyncStatus(null);
-      showToast('La banque a interrompu ou refusé l\'autorisation. Relance la connexion depuis Réglages → Comptes bancaires.', 'error');
+      // Message précis du serveur (code expiré, aucun compte partagé / mode
+      // restreint…) ; repli générique sinon.
+      showToast(result.error_message || 'La banque a interrompu ou refusé l\'autorisation. Relance la connexion depuis Profil → Banques et comptes.', 'error');
       try { setBankConnections(await api.banking.listConnections()); } catch { /* ignore */ }
       return;
     }

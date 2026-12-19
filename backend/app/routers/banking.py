@@ -591,6 +591,18 @@ async def _reload_session_accounts(conn: BankConnection, session: dict) -> list[
 
 _SESSION_TERMINAL = {"EXPIRED", "REVOKED", "CLOSED", "CANCELLED", "INVALID"}
 
+# Autorisation validée mais aucun compte lisible. Cause n°1 en pratique :
+# l'application Enable Banking est en mode restreint (activée par « Link
+# accounts ») — seuls les comptes liés dans son control panel sont lisibles,
+# les autres sont absents de la session ou sans `uid`.
+NO_ACCOUNT_MESSAGE = (
+    "Aucun compte lisible n'a été partagé par la banque. Tant que l'application "
+    "Enable Banking est en mode restreint, seuls les comptes liés dans son "
+    "control panel (Applications → WealthLy → Link accounts) sont accessibles : "
+    "liez ce compte, puis relancez la connexion. Sinon, relancez en "
+    "sélectionnant au moins un compte."
+)
+
 
 def _apply_entries(db: Session, household_id: str, conn: BankConnection, entries: list[dict]) -> None:
     if entries:
@@ -600,7 +612,7 @@ def _apply_entries(db: Session, household_id: str, conn: BankConnection, entries
         _dedup_superseded_connections(db, household_id, conn, entries)
     else:
         conn.status = "error"
-        conn.error_message = "La banque n'a partagé aucun compte. Relance la connexion en sélectionnant au moins un compte."
+        conn.error_message = NO_ACCOUNT_MESSAGE
 
 
 @router.post("/complete")
@@ -630,6 +642,7 @@ async def complete_connection(
             "connection_id": conn.id,
             "accounts": eb.account_entries(conn.accounts_data),
             "session_status": session_status,
+            "error_message": conn.error_message if conn.status == "error" else None,
         }
 
     if conn.status == "authorized":
@@ -698,11 +711,19 @@ async def complete_connection(
         start = conn.created_at or datetime.utcnow()
         valid_until = (start + timedelta(days=_consent_days(aspsp))).replace(microsecond=0).isoformat() + "Z"
     days = _access_days(valid_until)
+    raw_accounts = [a for a in (session.get("accounts") or []) if isinstance(a, dict)]
     entries = [
         eb.account_entry(acc, conn.bank_name, valid_until, days)
-        for acc in (session.get("accounts") or [])
-        if isinstance(acc, dict) and acc.get("uid")
+        for acc in raw_accounts
+        if acc.get("uid")
     ]
+    if not entries:
+        # Distingue « aucun compte » de « comptes sans uid » (mode restreint,
+        # compte bloqué…) dans les logs — sans aucune donnée du compte.
+        logger.warning(
+            "[banking] complete %s : session %s… sans compte lisible (%d compte(s) renvoyé(s), %d sans uid)",
+            conn.id, session_id[:8], len(raw_accounts), sum(1 for a in raw_accounts if not a.get("uid")),
+        )
     _apply_entries(db, household_id, conn, entries)
     db.commit()
     db.refresh(conn)
