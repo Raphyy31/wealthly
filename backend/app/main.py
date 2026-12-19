@@ -528,6 +528,55 @@ def health():
         "enable_banking": _eb_service.health_status(),
     }
 
+
+# Diagnostics base, SÉPARÉ de /health : /health sert au healthcheck du
+# conteneur et doit rester instantané même si la base est en panne (sinon un
+# incident Postgres bloquerait aussi les déploiements). Ne renvoie qu'une
+# catégorie de panne, jamais le message brut (hôte, rôle, requête).
+_DB_ERROR_PATTERNS = (
+    ("tenant or user not found", "supabase_paused_or_wrong_project"),
+    ("circuit breaker", "pooler_blocked_after_auth_errors"),
+    ("password authentication failed", "wrong_password"),
+    ("could not translate host name", "unknown_host"),
+    ("name or service not known", "unknown_host"),
+    ("remaining connection slots", "too_many_connections"),
+    ("too many connections", "too_many_connections"),
+    ("max clients", "too_many_connections"),
+    ("maxclients", "too_many_connections"),
+    ("connection refused", "connection_refused"),
+    ("timeout", "timeout"),
+    ("timed out", "timeout"),
+    ("server closed the connection", "connection_closed"),
+    ("ssl", "ssl_error"),
+)
+
+
+def _classify_db_error(exc: Exception) -> str:
+    text_ = str(exc).lower()
+    for needle, code in _DB_ERROR_PATTERNS:
+        if needle in text_:
+            return code
+    if "does not exist" in text_:
+        return "missing_role_database_or_table"
+    return "error"
+
+
+@app.get("/health/db", tags=["meta"])
+def health_db():
+    import time as _time
+    t0 = _time.monotonic()
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+            conn.execute(text("SELECT 1 FROM users LIMIT 1"))
+        status = "ok"
+        error_class = None
+    except Exception as exc:  # diagnostic : on classe, on ne relance pas
+        status = _classify_db_error(exc)
+        error_class = type(exc).__name__
+        logger.error("[health/db] %s (%s): %s", status, error_class, exc)
+    return {"db": status, "error_class": error_class, "ms": int((_time.monotonic() - t0) * 1000)}
+
 # Mount all routers
 app.include_router(auth.router)
 app.include_router(members.router)
