@@ -16,7 +16,8 @@ Notes for Claude (and any future AI tooling) picking the project back up.
 - Synchro : en-têtes PSU quand l'utilisateur est présent (lève le quota DSP2 ~4/jour), pagination `continuation_key`, opérations `PDNG` ignorées, repli 89 j si la banque refuse la période.
 - Connexions GoCardless : listées « à reconnecter » ; la reconnexion retrouve la banque par BIC/nom, rattache comptes (IBAN) et opérations (même jour + montant) sans doublon.
 - Tests : `tests/test_banking_connect.py` + `tests/test_banking_sync.py` (API mockée + vrai client sur transport simulé).
-- **À faire sur Railway** : `ENABLE_BANKING_APP_ID` + `ENABLE_BANKING_PRIVATE_KEY_B64`, puis vérifier le log `[enablebanking] configured`.
+- **Railway (fait le 2026-12-19)** : `ENABLE_BANKING_APP_ID` + `ENABLE_BANKING_PRIVATE_KEY_B64` posées sur le service `wealthly` (appli « WealthLy », PRODUCTION, AIS, redirect `https://wealthly-six.vercel.app/`). `/health` → `"enable_banking":"configured"` ; `GET /application` d'Enable Banking → 200.
+- ⚠️ **Clé à remplacer** : le `.pem` a été envoyé dans le chat le 2026-12-19 (gardé « pour aujourd'hui » à la demande de l'user). Rotation : nouveau certificat sur l'appli (ou nouvelle appli + suppression de l'ancienne), puis nouvelle valeur de `ENABLE_BANKING_PRIVATE_KEY_B64` (+ `ENABLE_BANKING_APP_ID` si nouvelle appli).
 
 ---
 
