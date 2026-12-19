@@ -93,7 +93,7 @@ export function SimpleAssetEditor({ asset, members, onSave, onCancel }) {
             />
             {draft.ticker && draft.quantity ? (
               <div className="field-help" style={{ color: 'var(--success)', fontWeight: 500 }}>
-                ⚡ Valeur calculée en live : {draft.quantity} × cours actuel
+                Valeur calculée en direct : {draft.quantity} × cours actuel
               </div>
             ) : null}
           </label>
@@ -116,7 +116,7 @@ export function SimpleAssetEditor({ asset, members, onSave, onCancel }) {
               {/* Le ticker décrit un actif unique, jamais une enveloppe PEA/CTO. */}
               {draft.type === 'crypto' && (
                 <div className="wealth-live-tracking">
-                  <strong>⚡ Suivi automatique du cours</strong>
+                  <strong>Suivi automatique du cours</strong>
                   <div className="field-row">
                     <label><span>Ticker / symbole</span>
                       <input

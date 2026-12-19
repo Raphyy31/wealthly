@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Check, X, RotateCcw } from 'lucide-react';
 import { buildEnvelopes, rollUpByTopCategory } from '../../budgetEnvelopes.js';
+import { CatIcon } from '../../components/CatIcon.jsx';
 
 const STATUS_COPY = {
   over: (r, fmt) => `dépassée de ${fmt(r.gap)}`,
@@ -187,7 +188,7 @@ export function CategoryEnvelopes({
               onKeyDown={(e) => { if (e.key === 'Enter' && !isEditing) onOpenHistory?.(r.catId); }}
             >
               <span className="env-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color: cat?.color || 'var(--ink-3)' }} aria-hidden="true">
-                {cat?.icon || (r.catId === 'joint-contribution' ? '👥' : '•')}
+                <CatIcon icon={cat?.icon || (r.catId === 'joint-contribution' ? '👥' : null)} id={cat?.id} size={16}/>
               </span>
               <span className="env-main">
                 <span className="env-line">

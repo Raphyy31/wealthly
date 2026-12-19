@@ -30,7 +30,7 @@ export function MonthlyReportToggle({ showToast }) {
     try {
       await api.reports.setSettings(next);
       setEnabled(next);
-      toast(next ? '📧 Bilan mensuel activé' : 'Bilan mensuel désactivé', 'success');
+      toast(next ? 'Bilan mensuel activé' : 'Bilan mensuel désactivé', 'success');
     } catch (err) {
       toast(err.message || 'Mise à jour impossible', 'error');
     } finally {

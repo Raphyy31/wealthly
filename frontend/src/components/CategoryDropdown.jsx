@@ -12,6 +12,7 @@
 // ============================================================================
 import { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { CatIcon } from './CatIcon.jsx';
 
 // Helpers — read parent slug whether it's stored as `parent` (frontend
 // constants) or `parent_slug` (backend payload).
@@ -85,7 +86,7 @@ export function CategoryDropdown({
       >
         {selected ? (
           <span className="cat-dd-chip" style={{ '--cat-color': selected.color || parentCat?.color || 'var(--accent)' }}>
-            <span className="cat-dd-chip-icon" aria-hidden="true">{selected.icon || parentCat?.icon || '·'}</span>
+            <span className="cat-dd-chip-icon" aria-hidden="true"><CatIcon icon={selected.icon || parentCat?.icon} id={selected.id || parentCat?.id} size={13}/></span>
             {parentCat && showParentInChip ? (
               <>
                 <span className="cat-dd-chip-parent">{parentCat.name}</span>
@@ -136,7 +137,7 @@ export function CategoryDropdown({
                     className={`cat-dd-item ${indent ? 'is-sub' : 'is-top'} ${value === id ? 'is-active' : ''}`}
                     onClick={() => { onChange(id); setOpen(false); }}
                   >
-                    <span className="cat-dd-icon" style={{ color: cat.color || 'inherit' }}>{cat.icon || '·'}</span>
+                    <span className="cat-dd-icon" style={{ color: cat.color || 'inherit' }}><CatIcon icon={cat.icon} id={cat.id} size={14}/></span>
                     <span className="cat-dd-name">{cat.name}</span>
                   </button>
                 );

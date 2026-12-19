@@ -7,6 +7,7 @@ import { useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { buildCategoryHistory, rollUpByTopCategory } from '../../budgetEnvelopes.js';
 import { CategoryHistoryPanel } from './CategoryHistoryPanel.jsx';
+import { CatIcon } from '../../components/CatIcon.jsx';
 
 const monthShort = (m) => new Intl.DateTimeFormat('fr-FR', { month: 'narrow' }).format(new Date(`${m}-02`));
 
@@ -48,7 +49,7 @@ export function CategoryAnalysis({ categoryMonthly = {}, categories = [], transa
             <li key={r.catId}>
               <button type="button" className="cana-row" onClick={() => setOpenCat(r.catId)}>
                 <span className="cana-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color: cat?.color || 'var(--ink-3)' }} aria-hidden="true">
-                  {cat?.icon || (r.catId === 'joint-contribution' ? '👥' : '•')}
+                  <CatIcon icon={cat?.icon || (r.catId === 'joint-contribution' ? '👥' : null)} id={cat?.id} size={16}/>
                 </span>
                 <span className="cana-name">
                   <strong>{nameOf(r.catId)}</strong>

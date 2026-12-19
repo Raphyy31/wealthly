@@ -103,7 +103,7 @@ export function CreateRuleModal({ open, suggested = '', categories = [], initial
           <p className="rule-modal-intro">
             {mode === 'category' ? (
               <>Toutes les transactions dont le libellé contient ce mot-clé seront classées automatiquement
-              {targetCat ? <> en <strong>{targetCat.icon} {targetCat.name}</strong></> : null}.</>
+              {targetCat ? <> en <strong>{targetCat.name}</strong></> : null}.</>
             ) : (
               <>Toutes les transactions dont le libellé contient ce mot-clé seront marquées comme <strong>↔ virement interne</strong> et exclues du cashflow.</>
             )}

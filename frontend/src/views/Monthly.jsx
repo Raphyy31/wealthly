@@ -41,6 +41,7 @@ import { FiftyThirtyTwentyModal } from '../components/FiftyThirtyTwentyModal.jsx
 import { SubscriptionsSummary } from './Subscriptions.jsx';
 import { CategoryEnvelopes, RemainingToSpend, useEnvelopes } from './budget/CategoryEnvelopes.jsx';
 import { CategoryHistoryPanel } from './budget/CategoryHistoryPanel.jsx';
+import { CatIcon } from '../components/CatIcon.jsx';
 
 const SAVING_SLUGS = new Set(['savings']);
 const SAVING_KEYWORDS = ['saving', 'virement', 'transfer', 'epargne', 'épargne', 'livret'];
@@ -823,7 +824,7 @@ export function Monthly({
           <p>
             Ce qu'il vous reste à dépenser, catégorie par catégorie.
             <span className="mon-scope-chip" title={refMonthScope === 'household' ? 'Budget du compte commun' : 'Budget personnel'}>
-              {refMonthScope === 'household' ? '👪' : '👤'} {scopeLabel}
+              <CatIcon icon={refMonthScope === 'household' ? '👪' : '👤'} size={12}/> {scopeLabel}
             </span>
           </p>
         </div>
@@ -1312,7 +1313,7 @@ function SankeyNode({ x, y, width, height, index, payload, fmt, teaser, compact 
   // Always show name + amount on ONE line (avoids height constraints entirely).
   // When the node is tall enough, split into two lines for breathing room.
   const twoLines   = height >= (compact ? 32 : 28) && hasAmount;
-  const nameLine   = (payload.icon ? `${payload.icon} ` : '') + (payload.name || '');
+  const nameLine   = payload.name || '';
   const singleLine = hasAmount ? `${nameLine}  ${amtStr}` : nameLine;
   const nameY      = twoLines ? midY - 8 : midY;
   // Fonts ~1px plus petites en mode compact pour gagner de la place.
@@ -1443,7 +1444,7 @@ function MonthlyCompareTable({ sections, monthTx, fmt, catFor, expandedRows, tog
                     <div className="mon-budget-card-head">
                       <span className="mon-compare-row-cat">
                         <span className="mon-compare-row-icon" style={{ background: cat?.color || 'var(--ink-3)' }}>
-                          {cat?.icon || '•'}
+                          <CatIcon icon={cat?.icon} id={cat?.id} size={13} style={{ color: '#fff' }}/>
                         </span>
                         <span className="mon-compare-row-name">{cat?.name || group.parent_id}</span>
                         {group.is_unexpected && <span className="mon-compare-badge">Nouveau</span>}
@@ -1472,7 +1473,7 @@ function MonthlyCompareTable({ sections, monthTx, fmt, catFor, expandedRows, tog
                               return (
                                 <li key={child.child_id} className="mon-compare-child">
                                   <span className="mon-compare-child-name">
-                                    <span className="mon-compare-child-icon">{child.cat?.icon || '•'}</span>
+                                    <span className="mon-compare-child-icon" style={{ color: child.cat?.color }}><CatIcon icon={child.cat?.icon} id={child.cat?.id} size={12}/></span>
                                     {child.cat?.name || child.child_id}
                                   </span>
                                   <span className="mon-compare-child-amounts">
@@ -1516,7 +1517,7 @@ function MonthlyCompareTable({ sections, monthTx, fmt, catFor, expandedRows, tog
                                 </span>
                                 {isSubCat && txCat && (
                                   <span className="mon-compare-tx-subtag" title={txCat.name}>
-                                    {txCat.icon} {txCat.name}
+                                    <CatIcon icon={txCat.icon} id={txCat.id} size={11}/> {txCat.name}
                                   </span>
                                 )}
                                 <span className={`mon-compare-tx-amount num ${(t.amount || 0) >= 0 ? 'pos' : 'neg'}`}>

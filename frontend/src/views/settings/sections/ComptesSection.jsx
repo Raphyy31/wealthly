@@ -3,7 +3,7 @@
 // carte read-only par defaut avec accordion editor au clic.
 import { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Wallet, Upload, Edit3, Trash2, ArrowLeftRight, ChevronDown, AlertTriangle, Link2 } from 'lucide-react';
+import { Users, Wallet, Upload, Edit3, Trash2, ArrowLeftRight, ChevronDown, AlertTriangle, Link2 } from 'lucide-react';
 import { Combobox } from '../../../components/Combobox.jsx';
 import { BusyButton } from '../../../components/ui/BusyButton.jsx';
 import { ACCOUNT_ROLES, ACCOUNT_ROLE_KEYS, suggestAccountRole, SUPPORTED_CURRENCIES, bankColor, isBankSyncedSource } from '../../../utils.js';
@@ -169,7 +169,7 @@ export function ComptesSection({ accounts, accountBalances, members, transaction
                       >
                         {ACCOUNT_ROLES[role]?.label || role}
                       </span>
-                      {a.isJoint && <span className="acc-joint-chip">👪 Compte commun</span>}
+                      {a.isJoint && <span className="acc-joint-chip"><Users size={11}/> Compte commun</span>}
                     </div>
                     <div className="acc-row-line2">
                       <span className="acc-bank">{a.bank}</span>
@@ -330,7 +330,7 @@ function AccountEditor({ account, members, isOpen, updateAccount, onMerge, onDel
               onClick={() => updateAccount(account.id, { isJoint: !account.isJoint })}
               title={account.isJoint ? 'Ce compte est commun au foyer' : 'Définir comme compte commun du foyer'}
             >
-              👪 Compte commun
+              <Users size={13}/> Compte commun
             </button>
             <Combobox
               width={170}

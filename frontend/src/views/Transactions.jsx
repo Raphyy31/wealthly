@@ -9,6 +9,7 @@ import { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Search, ArrowUpDown, Repeat, Trash2, Filter, X, RotateCcw, Sparkles, Plus, Download, ArrowLeftRight, PiggyBank, CreditCard, Inbox, FilterX, Copy, CircleHelp, CheckCircle2, ChevronRight } from 'lucide-react';
+import { CatIcon } from '../components/CatIcon.jsx';
 import { formatDate, getTransferType, getTransferDestAccountId, buildTransferDestTag, ACCOUNT_ROLES, isBankSyncedSource } from '../utils.js';
 import { gsap } from '../utils/gsapSetup.js';
 import { AnimatedNumber } from '../components/AnimatedNumber.jsx';
@@ -75,7 +76,7 @@ function TransactionSheet({
           }}
           aria-hidden="true"
         >
-          {isTransfer ? '↔' : (topCat?.icon || cat?.icon || '?')}
+          <CatIcon icon={isTransfer ? '↔' : (topCat?.icon || cat?.icon || '?')} id={isTransfer ? 'transfer' : (topCat?.id || cat?.id)} size={18}/>
         </span>
         <div className="txs-title">
           <h2>{name}</h2>
@@ -104,7 +105,7 @@ function TransactionSheet({
           ) : (
             <div className="txs-cat-row">
               <span className="txs-cat">
-                <b>{cat ? `${cat.icon ? cat.icon + ' ' : ''}${topCat ? topCat.name + ' › ' : ''}${cat.name}` : 'Non classée'}</b>
+                <b>{cat ? `${topCat ? topCat.name + ' › ' : ''}${cat.name}` : 'Non classée'}</b>
                 {reason && <small>{reason}</small>}
               </span>
               <span className="txs-cat-actions">
@@ -220,7 +221,7 @@ function MerchantTriage({ transactions, categories, fmt, onCategorizeGroup, onMa
           return (
             <li key={g.key} className="merchant-triage-row">
               <span className="merchant-triage-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color: cat?.color || 'var(--ink-3)' }} aria-hidden="true">
-                {cat?.icon || '?'}
+                <CatIcon icon={cat?.icon || '?'} id={cat?.id} size={16}/>
               </span>
               <span className="merchant-triage-copy">
                 <strong>{g.name}</strong>
@@ -302,7 +303,7 @@ function LookThroughLine({ entry, accounts, categories, fmt, defaultOpen = false
             const cat = categories.find(c => c.id === a.categoryId);
             return (
               <span key={`${a.txId}-${a.amount}`} className="tx-lt-row">
-                <span className="tx-lt-row-label">{cat?.icon ? `${cat.icon} ` : ''}{a.label || 'Opération'}</span>
+                <span className="tx-lt-row-label">{a.label || 'Opération'}</span>
                 <span className="tx-lt-row-cat">{cat?.name || 'Non catégorisé'}</span>
                 <span className="tx-lt-row-amt num">{fmt(a.amount)}</span>
               </span>
@@ -403,7 +404,7 @@ function SubCatPicker({ categories, topSlug, currentId, onSelect, onClose }) {
   return (
     <div className="cat-picker subcat-picker" ref={ref}>
       <div className="subcat-picker-head">
-        <span className="subcat-picker-icon" style={{ color: top?.color }}>{top?.icon}</span>
+        <span className="subcat-picker-icon" style={{ color: top?.color }}><CatIcon icon={top?.icon} id={top?.id} size={15}/></span>
         <span>Détail · <strong>{top?.name}</strong></span>
       </div>
       <div className="cat-picker-list">
@@ -425,7 +426,7 @@ function SubCatPicker({ categories, topSlug, currentId, onSelect, onClose }) {
                 className={`cat-picker-item ${currentId === s.id ? 'active' : ''}`}
                 onClick={() => { onSelect(s.id); onClose(); }}
               >
-                <span className="cat-picker-icon">{s.icon}</span>
+                <span className="cat-picker-icon" style={{ color: s.color }}><CatIcon icon={s.icon} id={s.id} size={15}/></span>
                 <span>{s.name}</span>
               </button>
             ))}
@@ -523,7 +524,7 @@ function CatPicker({ categories, currentId, onSelect, onClose }) {
       onClick={() => { onSelect(c.id); onClose(); }}
       style={indent ? { paddingLeft: 28 } : undefined}
     >
-      <span className="cat-picker-icon">{c.icon}</span>
+      <span className="cat-picker-icon" style={{ color: c.color }}><CatIcon icon={c.icon} id={c.id} size={15}/></span>
       <span>{c.name}</span>
     </button>
   );
@@ -1156,7 +1157,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
                     className={`tx-filter-cat-chip ${filters.cats.includes('transfer') ? 'active' : ''}`}
                     onClick={() => toggleInList('cats', 'transfer')}
                   >
-                    <span className="tx-filter-cat-chip-icon">{transferCat.icon}</span>
+                    <span className="tx-filter-cat-chip-icon"><CatIcon icon={transferCat.icon} id="transfer" size={13}/></span>
                     {transferCat.name}
                     <span className="tx-filter-cat-chip-count">{catCounts['transfer'] || 0}</span>
                   </button>
@@ -1167,7 +1168,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
                     className={`tx-filter-cat-chip ${filters.cats.includes(c.id) ? 'active' : ''} ${c.type === 'income' ? 'is-income' : ''}`}
                     onClick={() => toggleInList('cats', c.id)}
                   >
-                    <span className="tx-filter-cat-chip-icon">{c.icon}</span>
+                    <span className="tx-filter-cat-chip-icon"><CatIcon icon={c.icon} id={c.id} size={13}/></span>
                     {c.name}
                     <span className="tx-filter-cat-chip-count">{catCounts[c.id] || 0}</span>
                   </button>
@@ -1249,7 +1250,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
             const cat = categories.find(c => c.id === catId);
             return cat ? (
               <button key={catId} className="tx-active-chip" onClick={() => toggleInList('cats', catId)}>
-                {cat.icon} {cat.name} <X size={11}/>
+                <CatIcon icon={cat.icon} id={cat.id} size={12}/> {cat.name} <X size={11}/>
               </button>
             ) : null;
           })}
@@ -1516,7 +1517,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
                             onClick={() => setEditingTx(tx.id)}
                             title="Changer la catégorie"
                           >
-                            <span aria-hidden="true">{isTransfer ? '↔' : (display?.icon || '❓')}</span>
+                            <CatIcon icon={isTransfer ? '↔' : (display?.icon || '❓')} id={isTransfer ? 'transfer' : display?.id} size={18}/>
                           </button>
                           {editingTx === tx.id && (
                             <div className="tx-card-picker" ref={(el) => { if (el) el.dataset.txid = tx.id; }}>
@@ -1599,8 +1600,8 @@ export function Transactions({ transactions, accounts, categories, members = [],
                                 title="Changer la catégorie"
                               >
                                 {display
-                                  ? <><span>{display.icon}</span> {display.name}</>
-                                  : <><span>❓</span> Non catégorisé</>
+                                  ? <><CatIcon icon={display.icon} id={display.id} size={13}/> {display.name}</>
+                                  : <><CatIcon icon="❓" size={13}/> Non catégorisé</>
                                 }
                               </button>
                             )}
@@ -1677,7 +1678,7 @@ export function Transactions({ transactions, accounts, categories, members = [],
                                 />
                               ) : (
                                 <button className="tx-card-sub-pill" onClick={() => setEditingSubcat(tx.id)} title="Changer le détail">
-                                  {cat.icon} {cat.name}
+                                  <CatIcon icon={cat.icon} id={cat.id} size={12}/> {cat.name}
                                 </button>
                               )
                             ) : (

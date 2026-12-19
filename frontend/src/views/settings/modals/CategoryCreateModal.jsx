@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { X, Check } from 'lucide-react';
 import { ResponsiveModal } from '../../../components/ui/ResponsiveModal.jsx';
+import { CatIcon } from '../../../components/CatIcon.jsx';
 
 const CATEGORY_PALETTE = [
   '#0E7C56', '#136D3E', '#B0392B', '#8E641A',
@@ -33,7 +34,7 @@ export function CategoryCreateModal({ parent, parentName, forcedType, initial = 
         </div>
         <div className="modal-body category-editor-body">
           <div className="category-editor-preview">
-            <span className="category-editor-preview-icon" style={{ background: `${draft.color}1f`, color: draft.color }}>{draft.icon}</span>
+            <span className="category-editor-preview-icon" style={{ background: `${draft.color}1f`, color: draft.color }}><CatIcon icon={draft.icon} size={20}/></span>
             <span>
               <strong>{draft.name.trim() || (parent ? 'Nom du détail' : 'Nom de la catégorie')}</strong>
               <small>{parent ? `Détail de ${parentName}` : draft.type === 'income' ? 'Revenu' : draft.type === 'transfer' ? 'Virement' : 'Dépense'}</small>
@@ -56,8 +57,8 @@ export function CategoryCreateModal({ parent, parentName, forcedType, initial = 
             <span>Icône</span>
             <div className="category-icon-grid">
               {COMMON_ICONS.map(ic => (
-                <button key={ic} type="button" className={draft.icon === ic ? 'is-active' : ''} onClick={() => setDraft({ ...draft, icon: ic })} aria-label={`Icône ${ic}`}>
-                  {ic}
+                <button key={ic} type="button" className={draft.icon === ic ? 'is-active' : ''} onClick={() => setDraft({ ...draft, icon: ic })} aria-label="Choisir cette icône">
+                  <CatIcon icon={ic} size={17}/>
                 </button>
               ))}
             </div>

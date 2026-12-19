@@ -9,6 +9,7 @@ import { BankMark } from '../../components/ui/BankMark.jsx';
 import { useEnvelopes } from '../budget/CategoryEnvelopes.jsx';
 import { merchantDisplayName } from '../../merchants.js';
 import { accountDisplayName, isBankSyncedSource } from '../../utils.js';
+import { CatIcon } from '../../components/CatIcon.jsx';
 
 const shortDate = (iso) => {
   try {
@@ -85,7 +86,7 @@ export function MonthAtAGlance({ categoryMonthly, categories, currentMonth, budg
             return (
               <li key={r.catId}>
                 <button type="button" className={`home-month-row status-${r.status}`} onClick={() => onOpenCategory?.(r.catId)}>
-                  <span className="home-month-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color: cat?.color || 'var(--ink-3)' }} aria-hidden="true">{cat?.icon || '•'}</span>
+                  <span className="home-month-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color: cat?.color || 'var(--ink-3)' }} aria-hidden="true"><CatIcon icon={cat?.icon} id={cat?.id} size={16}/></span>
                   <span className="home-month-name">{nameOf(r.catId)}<small>{note}</small></span>
                   <span className="home-month-amt num">{money(r.spent)}{r.envelope ? <small> / {money(r.envelope)}</small> : null}</span>
                 </button>
@@ -121,7 +122,7 @@ export function RecentMoves({ transactions = [], accounts = [], categories = [],
               <li key={tx.id}>
                 <button type="button" className="home-recent-row" onClick={onOpenAll}>
                   <span className="home-recent-icon" style={{ background: isTransfer ? 'var(--bg-sunk)' : ((top?.color || '#9ca3af') + '22'), color: isTransfer ? 'var(--ink-2)' : (top?.color || 'var(--ink-3)') }} aria-hidden="true">
-                    {isTransfer ? '↔' : (top?.icon || '?')}
+                    <CatIcon icon={isTransfer ? '↔' : (top?.icon || '?')} id={isTransfer ? 'transfer' : top?.id} size={16}/>
                   </span>
                   <span className="home-recent-name">
                     {merchantDisplayName(tx) || tx.label || 'Opération'}

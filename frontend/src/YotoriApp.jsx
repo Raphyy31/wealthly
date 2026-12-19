@@ -59,6 +59,7 @@ import { DuplicateMergeModal } from './components/DuplicateMergeModal.jsx';
 import { gsap } from './utils/gsapSetup.js';
 import { useWealthItems } from './hooks/useWealthItems.js';
 import { useIsNarrow } from './hooks/useIsNarrow.js';
+import { CatIcon } from './components/CatIcon.jsx';
 
 const TaxSimulator = lazy(() => import('./TaxSimulator.jsx'));
 const Dashboard = lazy(() => import('./views/Dashboard.jsx').then(m => ({ default: m.Dashboard })));
@@ -3471,7 +3472,7 @@ export default function YotoriApp({ demoMode = false, onExitDemo, onLogout }) {
       {learningOffer && (
         <div className="learning-banner" role="status">
           <div className="learning-banner-text">
-            <span className="learning-banner-icon">🧠</span>
+            <span className="learning-banner-icon"><CatIcon icon="🧠" size={16}/></span>
             <span>
               <strong>Yotori Finance a appris</strong> : « {learningOffer.payeeName} » → <strong>{learningOffer.categoryName}</strong>.
               {learningOffer.matchableCount > 0 && <> Appliquer aux <strong>{learningOffer.matchableCount}</strong> transaction{learningOffer.matchableCount > 1 ? 's' : ''} historique{learningOffer.matchableCount > 1 ? 's' : ''} de ce marchand ?</>}

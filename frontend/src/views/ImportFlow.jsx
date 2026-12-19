@@ -7,6 +7,7 @@
 // ============================================================================
 import { Upload, Check, ChevronRight, Sparkles, Lightbulb, Loader2 } from 'lucide-react';
 import { formatDate } from '../utils.js';
+import { CatIcon } from '../components/CatIcon.jsx';
 
 // ============================================================================
 // IMPORT FLOW
@@ -168,9 +169,9 @@ export function ImportFlow({ step, parsedData, mapping, setMapping, account, set
                 <span className="prev-date">{formatDate(tx.date)}</span>
                 <span className="prev-label">
                   {tx.label}
-                  {tx.aiCategorized && <span className="ai-badge" title="Catégorisé par IA">✨</span>}
+                  {tx.aiCategorized && <span className="ai-badge" title="Catégorisé par IA"><Sparkles size={11}/></span>}
                 </span>
-                <span className="prev-cat" style={{ background: (cat?.color || '#999') + '22', color: cat?.color }}>{cat?.icon} {cat?.name}</span>
+                <span className="prev-cat" style={{ background: (cat?.color || '#999') + '22', color: cat?.color, display: 'inline-flex', alignItems: 'center', gap: 4 }}><CatIcon icon={cat?.icon} id={cat?.id} size={12}/> {cat?.name}</span>
                 <span className={`prev-amount ${tx.amount >= 0 ? 'positive' : ''}`}>{fmt(tx.amount, { sign: true })}</span>
               </div>
             );

@@ -44,7 +44,8 @@ export function PostSyncReviewModal({
       // Le parent lui-même reste sélectionnable (catégorie de premier niveau).
       opts.push({
         value: parentSlug,
-        label: parent.icon ? `${parent.icon}  ${parentName}` : parentName,
+        label: parentName,
+        icon: parent.icon || undefined,
         group: parentName,
       });
       categories
@@ -54,7 +55,8 @@ export function PostSyncReviewModal({
           const childName = child.name || childSlug;
           opts.push({
             value: childSlug,
-            label: child.icon ? `${child.icon}  ${childName}` : childName,
+            label: childName,
+            icon: child.icon || undefined,
             group: parentName,
           });
         });

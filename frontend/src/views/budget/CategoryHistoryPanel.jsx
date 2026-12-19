@@ -10,6 +10,7 @@ import { ResponsiveModal } from '../../components/ui/ResponsiveModal.jsx';
 import { buildCategoryHistory, rollUpByTopCategory } from '../../budgetEnvelopes.js';
 import { merchantDisplayName } from '../../merchants.js';
 import { formatDate } from '../../utils.js';
+import { CatIcon } from '../../components/CatIcon.jsx';
 
 const monthShort = (m) => new Intl.DateTimeFormat('fr-FR', { month: 'short' }).format(new Date(`${m}-02`)).replace('.', '');
 const monthLong = (m) => {
@@ -57,7 +58,7 @@ export function CategoryHistoryPanel({ catId, categoryMonthly, categories, trans
   return (
     <ResponsiveModal open={true} onClose={onClose} title={`Historique ${name}`}>
       <div className="cath-head">
-        <span className="cath-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color }} aria-hidden="true">{cat?.icon || '•'}</span>
+        <span className="cath-icon" style={{ background: (cat?.color || '#9ca3af') + '22', color }} aria-hidden="true"><CatIcon icon={cat?.icon} id={cat?.id} size={16}/></span>
         <div>
           <h2>{name}</h2>
           <p>12 derniers mois · dépenses de la vue affichée</p>

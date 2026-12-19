@@ -4,6 +4,7 @@ import * as api from '../../../api.js';
 import { DEFAULT_CATEGORIES } from '../../../constants.js';
 import { CategoryCreateModal } from '../modals/CategoryCreateModal.jsx';
 import { BusyButton } from '../../../components/ui/BusyButton.jsx';
+import { CatIcon } from '../../../components/CatIcon.jsx';
 
 const DEFAULT_IDS = new Set(DEFAULT_CATEGORIES.map((category) => category.id));
 const FILTERS = [
@@ -171,7 +172,7 @@ export function MyCategoriesSection({
               <article className="settings-category-group" key={category.id}>
                 <div className="settings-category-parent">
                   <button className="settings-category-expand" onClick={() => toggleExpanded(category.id)} aria-expanded={isOpen}>
-                    <span className="settings-category-icon" style={{ background: `${category.color}20`, color: category.color }}>{category.icon}</span>
+                    <span className="settings-category-icon" style={{ background: `${category.color}20`, color: category.color }}><CatIcon icon={category.icon} id={category.id || category.slug} size={16}/></span>
                     <span className="settings-category-copy">
                       <strong>{category.name}</strong>
                       <small>{children.length} sous-catégorie{children.length > 1 ? 's' : ''}{customChildren ? ` · ${customChildren} personnalisée${customChildren > 1 ? 's' : ''}` : ''}</small>
@@ -205,7 +206,7 @@ export function MyCategoriesSection({
                       const childDefault = DEFAULT_IDS.has(child.id);
                       return (
                         <div className="settings-subcategory-row" key={child.id}>
-                          <span className="settings-subcategory-icon" style={{ background: `${child.color || category.color}18`, color: child.color || category.color }}>{child.icon}</span>
+                          <span className="settings-subcategory-icon" style={{ background: `${child.color || category.color}18`, color: child.color || category.color }}><CatIcon icon={child.icon} id={child.id || child.slug} size={14}/></span>
                           <span className="settings-subcategory-copy">
                             <strong>{child.name}</strong>
                             <small>

@@ -31,7 +31,7 @@ export function LearningToggle({ showToast }) {
     try {
       await api.categorizeEngine.updateLearningSettings(next);
       setEnabled(next);
-      toast(next ? '🧠 Apprentissage automatique activé' : 'Apprentissage automatique désactivé', 'success');
+      toast(next ? 'Apprentissage automatique activé' : 'Apprentissage automatique désactivé', 'success');
     } catch (err) {
       toast(err.message || 'Mise à jour impossible', 'error');
     } finally {

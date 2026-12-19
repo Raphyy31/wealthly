@@ -150,7 +150,7 @@ export function CustomRulesSection({ categories }) {
             {[
               { v: 'all', label: `Toutes (${rules.length})` },
               { v: 'user', label: `Manuelles (${rules.filter(r => (r.created_by || 'user') === 'user').length})` },
-              { v: 'learning', label: `🧠 Apprises (${rules.filter(r => r.created_by === 'learning').length})` },
+              { v: 'learning', label: `Apprises (${rules.filter(r => r.created_by === 'learning').length})` },
               { v: 'transfer', label: `↔ Virement (${rules.filter(r => r.rule_type === 'transfer').length})` },
             ].map(opt => (
               <button
@@ -210,7 +210,7 @@ export function CustomRulesSection({ categories }) {
                     textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 600,
                     whiteSpace: 'nowrap',
                   }}>
-                    {cb === 'learning' ? '🧠 Apprise' : cb === 'builtin' ? 'Intégrée' : cb}
+                    {cb === 'learning' ? 'Apprise' : cb === 'builtin' ? 'Intégrée' : cb}
                   </span>
                 )}
                 <span
@@ -230,8 +230,8 @@ export function CustomRulesSection({ categories }) {
                   {isTransferRule
                     ? <>↔ Virement interne</>
                     : (parentCat
-                        ? <>{parentCat.icon} {parentCat.name} <span style={{ opacity: 0.6 }}>›</span> {cat.icon} {cat.name}</>
-                        : <>{cat?.icon} {cat?.name || slug}</>)}
+                        ? <>{parentCat.name} <span style={{ opacity: 0.6 }}>›</span> {cat.name}</>
+                        : <>{cat?.name || slug}</>)}
                 </span>
                 <button className="icon-btn-sm" onClick={() => onDelete(r.id)} title={t('actions.delete')}>
                   <Trash2 size={13}/>

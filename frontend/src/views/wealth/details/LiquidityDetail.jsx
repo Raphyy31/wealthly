@@ -94,7 +94,7 @@ export function LiquidityDetail({ item, accounts = [], accountBalances = {}, tra
       heroIcon={isLivret ? <PiggyBank size={32} strokeWidth={1.8}/> : <Wallet size={32} strokeWidth={1.8}/>}
       eyebrow={`${typeLabel}${bank ? ` · ${bank}` : ''}`}
       title={<>{st.head} <em>{st.tail}.</em></>}
-      subtitle={<><span className={`dv3-badge ${syncMode === 'synced' ? 'pos' : ''}`}>{syncMode === 'synced' ? '⚡ Synchronisé' : 'Manuel'}</span>{owners && <span>· {owners}</span>}</>}
+      subtitle={<><span className={`dv3-badge ${syncMode === 'synced' ? 'pos' : ''}`}>{syncMode === 'synced' ? 'Synchronisé' : 'Manuel'}</span>{owners && <span>· {owners}</span>}</>}
       valueLabel="Solde actuel"
       value={fmt(balance)}
       valueSub={isLivret ? `Plafond ${livretLabel} : ${fmt(livretCap)}` : null}

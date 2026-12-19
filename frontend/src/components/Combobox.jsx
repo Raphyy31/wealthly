@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, Check, ChevronDown, X } from 'lucide-react';
+import { CatIcon } from './CatIcon.jsx';
 
 /**
  * Combobox — Finary-style searchable dropdown with optional grouping.
@@ -138,7 +139,7 @@ export function Combobox({
               {row.iconBg ? (
                 <span className="cmb-it-ic" style={{ background: row.iconBg }}>{row.icon}</span>
               ) : row.icon != null ? (
-                <span className="cmb-it-raw-ic">{row.icon}</span>
+                <span className="cmb-it-raw-ic">{typeof row.icon === 'string' ? <CatIcon icon={row.icon} size={14}/> : row.icon}</span>
               ) : null}
               <span className="cmb-it-content">
                 <span className="cmb-it-lbl">{row.label}</span>
@@ -167,7 +168,7 @@ export function Combobox({
         {selected?.iconBg ? (
           <span className="cmb-trigger-ic" style={{ background: selected.iconBg }}>{selected.icon}</span>
         ) : selected?.icon != null ? (
-          <span className="cmb-trigger-raw-ic">{selected.icon}</span>
+          <span className="cmb-trigger-raw-ic">{typeof selected.icon === 'string' ? <CatIcon icon={selected.icon} size={14}/> : selected.icon}</span>
         ) : null}
         <span className={`cmb-trigger-lbl${!selected ? ' placeholder' : ''}`}>
           {selected ? selected.label : placeholder}

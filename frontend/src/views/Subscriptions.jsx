@@ -12,6 +12,7 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { Sparkles, Lightbulb, TrendingUp, ArrowRight, Check } from 'lucide-react';
 import { gsap } from '../utils/gsapSetup.js';
 import { usePageEnter } from '../hooks/usePageEnter.js';
+import { CatIcon } from '../components/CatIcon.jsx';
 
 const SUB_ROOT = 'subscriptions';
 const LEGACY_SUB_SLUGS = ['streaming', 'sport', 'subs_video', 'subs_music', 'subs_cloud', 'subs_gym', 'subs_press', 'subs_services'];
@@ -203,7 +204,7 @@ export function SubscriptionsView({ transactions = [], categories = [], transfer
               return (
                 <div key={s.merchant} className={`sub-row ${isCancel ? 'is-cancel' : ''}`}>
                   <span className="sub-row-icon" style={{ background: (s.cat?.color || '#999') + '22', color: s.cat?.color || 'var(--ink-2)' }}>
-                    {s.cat?.icon || '📱'}
+                    <CatIcon icon={s.cat?.icon || '📱'} id={s.cat?.id} size={16}/>
                   </span>
                   <div className="sub-row-info">
                     <div className="sub-row-merchant">

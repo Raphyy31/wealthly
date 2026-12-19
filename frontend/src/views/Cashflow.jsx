@@ -14,6 +14,7 @@ import {
 } from '../financeEngine.js';
 import { useIsNarrow } from '../hooks/useIsNarrow.js';
 import { usePageEnter } from '../hooks/usePageEnter.js';
+import { CatIcon } from '../components/CatIcon.jsx';
 
 export function Cashflow({
   transactions, categories, accounts, memberShare, fmt, currentMonth,
@@ -281,7 +282,7 @@ export function Cashflow({
                 const pct = totalIncome > 0 ? (value / totalIncome) * 100 : 0;
                 return (
                   <div key={slug} className="cashflow-cat-row">
-                    <span className="cashflow-cat-icon" style={{ background: (cat?.color || '#999') + '22', color: cat?.color }}>{cat?.icon || '💰'}</span>
+                    <span className="cashflow-cat-icon" style={{ background: (cat?.color || '#999') + '22', color: cat?.color }}><CatIcon icon={cat?.icon || '💰'} id={cat?.id} size={15}/></span>
                     <div className="cashflow-cat-info">
                       <div className="cashflow-cat-name">{cat?.name || slug}</div>
                       <div className="cashflow-cat-meta">{pct.toFixed(0)} % des entrées</div>
@@ -308,7 +309,7 @@ export function Cashflow({
                 const pct = totalExpense > 0 ? (value / totalExpense) * 100 : 0;
                 return (
                   <div key={slug} className="cashflow-cat-row">
-                    <span className="cashflow-cat-icon" style={{ background: (cat?.color || '#999') + '22', color: cat?.color }}>{cat?.icon || '💸'}</span>
+                    <span className="cashflow-cat-icon" style={{ background: (cat?.color || '#999') + '22', color: cat?.color }}><CatIcon icon={cat?.icon || '💸'} id={cat?.id} size={15}/></span>
                     <div className="cashflow-cat-info">
                       <div className="cashflow-cat-name">{cat?.name || slug}</div>
                       <div className="cashflow-cat-meta">{pct.toFixed(0)} % des sorties</div>

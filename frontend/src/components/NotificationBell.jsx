@@ -112,7 +112,7 @@ export function NotificationBell({ onNavigate }) {
       {items.length === 0 ? (
         <div className="notif-empty">
           <Bell size={22}/>
-          <p>Rien à signaler — tout est sous contrôle. 👌</p>
+          <p>Rien à signaler — tout est sous contrôle.</p>
         </div>
       ) : (
         <div className="notif-list">

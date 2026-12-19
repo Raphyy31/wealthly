@@ -15,6 +15,7 @@ import { Sankey, Layer, Rectangle, Tooltip, ResponsiveContainer } from 'recharts
 import { X, RotateCcw, RefreshCw, Lock, Unlock, Plus, Trash2, TrendingUp, TrendingDown, PiggyBank, Check, ArrowLeft, ArrowRight } from 'lucide-react';
 import { monthKey } from '../utils.js';
 import { CategoryDropdown } from './CategoryDropdown.jsx';
+import { CatIcon } from './CatIcon.jsx';
 
 function _uuid() {
   return 'rm-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -421,7 +422,7 @@ export function RefMonthEditor({
             <div key={line.id} className={`rmw-line ${filled ? 'is-filled' : ''}`} style={{ '--rmw-cat': c?.color || 'var(--border-strong)' }}>
               <div className="rmw-line-info">
                 <span className="rmw-line-cat">
-                  <span className="rmw-line-emoji" aria-hidden="true">{c?.icon || '•'}</span>
+                  <span className="rmw-line-emoji" aria-hidden="true" style={{ color: c?.color }}><CatIcon icon={c?.icon} id={c?.id} size={14}/></span>
                   <span className="rmw-line-name">{c?.name || line.label || 'Ligne'}</span>
                 </span>
                 {sug && (

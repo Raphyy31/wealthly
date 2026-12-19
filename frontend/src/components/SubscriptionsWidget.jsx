@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Sparkles } from 'lucide-react';
+import { CatIcon } from './CatIcon.jsx';
 
 // "Mes abonnements" — lists all transactions whose category is `subscriptions`
 // or has parent_slug = 'subscriptions'. Groups by merchant (label), shows
@@ -81,7 +82,7 @@ export function SubscriptionsWidget({ transactions, categories, recurringIds, fm
         {grouped.map(g => (
           <div key={g.merchant} className="subs-row">
             <div className="subs-row-icon" style={{ background: (g.cat?.color || '#999') + '22', color: g.cat?.color }}>
-              {g.cat?.icon || '📱'}
+              <CatIcon icon={g.cat?.icon || '📱'} id={g.cat?.id} size={16}/>
             </div>
             <div className="subs-row-info">
               <div className="subs-row-merchant">{g.merchant}</div>

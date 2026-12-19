@@ -6005,3 +6005,8 @@ html, body {
   .bank-cta-actions { width: 100%; }
   .bank-cta-actions .ds-btn { flex: 1; justify-content: center; }
 }
+
+/* Recherche des catégories : la règle globale `label { flex-direction: column }`
+   empilait l'icône au-dessus du champ et écrasait sa hauteur. */
+label.settings-categories-search { flex-direction: row; gap: 8px; font-weight: 400; }
+label.settings-categories-search input { height: 38px; font-size: 13px; }
